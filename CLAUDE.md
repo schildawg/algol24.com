@@ -86,7 +86,7 @@ text for the Reference and Opcodes pages. One pinned commit, so the
 documentation on the site cannot drift from the compiler that generated it.
 
 ⚠️ **There are TWO submodules now, pinned to two different releases.**
-`vendor/algol24-library` is at **v0.3.1** where the compiler is at **v0.5.0**,
+`vendor/algol24-library` is at **v0.3.1** where the compiler is at **v0.5.1**,
 and that is not drift: the library is a *user* of the language rather than part
 of it, with its own repository and its own releases. Its `REFERENCE.md` is the
 source of the Library page, on the same terms — the page describes a library
@@ -107,7 +107,7 @@ release actually means for this site. `finished/PLAN-0.2.4.md` there carries
 the root cause of every defect that release closed.
 
 ⚠️ **Pin to a release tag, because a pin can vanish.** The submodules track
-`v0.5.0` and the library's `v0.3.1`. An earlier pin, `01b2778`, was rewritten
+`v0.5.1` and the library's `v0.3.1`. An earlier pin, `01b2778`, was rewritten
 out of the compiler repository's history, and from then on `actions/checkout` failed with
 `upload-pack: not our ref` before a single build step ran — a green local tree
 and a red CI, for a reason that has nothing to do with the site. A tag does not
@@ -161,8 +161,15 @@ Three more things that are only visible by reading several files at once:
   gets compiled and so needs a file of its own.
   ⚠️ **Nothing published comes from an image.** The artifact is still the
   compiled site and `build.sh` is untouched; the step only asks whether the
-  machine answers the same from a file as from source. About four seconds,
-  `algvm` having been built by the step above.
+  machine answers the same from a file as from source.
+  ⚠️ **IT COSTS ABOUT THIRTY SECONDS AND ALMOST ALL OF THAT IS
+  `ALG_TEXT_CHECK`**, which this file guessed at four until it was timed.
+  An `--emit` is **0.29s** plain and **6.87s** under the check — 24×, against
+  the ~18% it costs the interpreter — because writing an image is almost all
+  text handling, so the step's two emits are most of its clock. The image run
+  is 4.04s and the test image runs in **0.04s**, `--test` leaving every bare
+  statement out so no Markdown is read at all. Worth paying: the check is
+  what would name a text-length disagreement rather than only report one.
 - ⚠️ **The first of those two is *Agree with the other two
   processors*.** It builds `algvm`, runs the 124 tests on it, then regenerates
   the site with the machine **and again with the tree-walking interpreter**,
@@ -225,23 +232,31 @@ Three more things that are only visible by reading several files at once:
   outside like the other three.
 - ⚠️ **THE MACHINE CAN RUN THIS GENERATOR FROM AN IMAGE AS OF v0.5.0, and it
   is worth ONE QUARTER OF A SECOND here.** `algvm --emit gen/Main.a24
-  --out=gen.a24b` writes the bytecode and `algvm gen.a24b` runs it: 4.15s
-  against 4.41s, byte-identical output, verified under `ALG_TEXT_CHECK=1`
+  --out=gen.a24b` writes the bytecode and `algvm gen.a24b` runs it: 4.04s
+  against 4.29s, byte-identical output, verified under `ALG_TEXT_CHECK=1`
   against the compiled site like the other two processors. ⚠️ **The release's
   headline does not apply to this site and the page says so rather than
   quoting it.** Upstream measures a game going from 3.4s to 0.02 because
   almost all of its start-up was compiling; `algvm --time gen/Main.a24` reports
-  this generator at scan 7ms, **parse 219**, resolve 5, check 8, emit 9 — about
-  248ms of 4.41s, so an image saves 6% and the other four seconds are the
+  this generator at scan 8ms, **parse 217**, resolve 5, check 7, emit 8 — about
+  245ms of 4.29s, so an image saves 6% and the other four seconds are the
   machine running. The feature is worth the ratio of those two numbers, and a
   figure borrowed from someone else's program would have overstated it 50×.
   - A file is an image by its **first four bytes** (`A24B`), not its name, so
     `.a24b` is a convention and an image called `.txt` runs.
   - An image is **refused by any other build**, and that is what makes it safe
     to publish: an opcode's number is not interface, so the same bytes mean
-    different instructions across builds. Patching `0.5.0` to `0.9.9` in the
-    header (it sits at offset 12) answers *This image was written by algvm
-    0.9.9 and this is algvm 0.5.0.  Re-emit it.* and exits 2.
+    different instructions across builds. The release sits at offset 12, so
+    patching one answers *This image was written by algvm X and this is algvm
+    Y.  Re-emit it.* and exits 2.
+    ⚠️ **v0.5.1 IS THE FIRST RELEASE WHERE THAT HAPPENS TO A REAL IMAGE, and
+    the page shows one rather than a doctored header now.** Build v0.5.0's
+    `algvm` in a `git worktree` of the submodule, emit, and the pinned machine
+    refuses it — and the two images of this generator differ in **exactly one
+    byte**, `cmp -l` reporting `17 60 61`: the patch digit of the version
+    string in the header, v0.5.1 having added no opcodes. Which is the whole
+    reason the check cannot be on the bytes, and worth re-deriving rather than
+    assuming next time the page quotes a refusal.
   - ⚠️ **`--test` IS A SECOND IMAGE.** `--test` changes what gets compiled, so
     `--emit --test` writes its own file; `gen/Main.a24`'s 124 tests run from
     one, and asking either image for the other mode is refused by name.
@@ -352,13 +367,13 @@ drift from the page a reader is looking at.
 ⚠️ **EVERYTHING ELSE ON THE PAGE IS A LITERAL, and this is the whole list.**
 Re-measure every one of them on a bump, each from the harness that owns it:
 
-| figure | at v0.5.0 | from |
+| figure | at v0.5.1 | from |
 | --- | --- | --- |
-| unit tests | 247 | `./test.sh` in the compiler repo |
-| cases in the corpus | 287 | `./conform.sh` — *the language: N passed* |
+| unit tests | 252 | `./test.sh` in the compiler repo |
+| cases in the corpus | 290 | `./conform.sh` — *the language: N passed* |
 | machine's own tests | 149 | `./test.sh vm/Vm.a24` (140) **plus `Image.a24`'s own 9** |
-| cases on the machine | 285 | `./vm/conform.sh` — identical **plus** FFI-interpreter |
-| image gate | 222 and 63 | `./vm/image.sh` — identical to the compile, refused before emitting |
+| cases on the machine | 288 | `./vm/conform.sh` — identical **plus** FFI-interpreter |
+| image gate | 224 and 64 | `./vm/image.sh` — identical to the compile, refused before emitting |
 | defects swept | 22 | `./defects.sh` — *N reproducing, N fixed, of N checked* |
 | library units | 11 | the Status table in the library's `CLAUDE.md` |
 | library tests | 888 | `./test.sh` there, the 11 unit lines summed |
@@ -413,12 +428,12 @@ about which generation it ought to name.
 `harness-example` (78) — which are **not units** and are not in the Status
 table. Sum the eleven that are, or the figure comes out 958.
 
-⚠️ **The machine runs 285 of the 287, and the page says so precisely.** The
-corpus is `conformance/` (219) plus `refusals/` (66) plus `defects/` (2);
+⚠️ **The machine runs 288 of the 290, and the page says so precisely.** The
+corpus is `conformance/` (221) plus `refusals/` (67) plus `defects/` (2);
 `vm/conform.sh` walks the first two and not the third, so *every case under all
-three processors* was an over-claim. 285 is the machine's own figure, from its
-own harness, and both numbers move on a bump — it reports **282 identical to
-the fixture plus 3 against an `--ffi` interpreter**, and the site's figure is
+three processors* was an over-claim. 288 is the machine's own figure, from its
+own harness, and both numbers move on a bump — it reports **284 identical to
+the fixture plus 4 against an `--ffi` interpreter**, and the site's figure is
 that sum. ⚠️ **The total held at 286 across v0.4.1 by coincidence**: one
 `defects/` case was promoted to `conformance/0225`, so both directories moved
 and neither sum did. Read all three counts, never the total alone.
@@ -521,29 +536,40 @@ the back ends here. The guard that would catch a divergence is the
 prototype-to-site byte comparison, not the test run.
 
 **There are three processors now, and the generator agrees with itself under
-all of them.** Measured on this machine at v0.5.0, building all four pages —
+all of them.** Measured on this machine at v0.5.1, building all four pages —
 time, and peak resident memory against the same run under v0.2.5, before text
 became collectable:
 
 | | time | peak RSS | RSS at v0.2.5 |
 | --- | --- | --- | --- |
-| compiled to C | **0.19s** | **38 MB** | 84 MB |
-| bytecode, `algvm gen/Main.a24` | **4.41s** | **64 MB** | 321 MB |
-| bytecode, from an image | **4.15s** | | |
-| bytecode, `--algol-loop` | **7.23s** | | |
-| tree-walking, `algc gen/Main.a24` | **48.9s** | **355–572 MB** | 1302 MB |
+| compiled to C | **0.18s** | **38 MB** | 84 MB |
+| bytecode, `algvm gen/Main.a24` | **4.29s** | **66 MB** | 321 MB |
+| bytecode, from an image | **4.04s** | 62 MB | |
+| bytecode, `--algol-loop` | **6.96s** | | |
+| tree-walking, `algc gen/Main.a24` | **48.1s** | **546–548 MB** | 1302 MB |
+
+⚠️ **THE RSS CONVENTION IS BYTES ÷ 1048576, and this file did not say so for
+five releases.** `/usr/bin/time -l` reports *maximum resident set size* in
+bytes on macOS, and reading the same number as MB-of-1e6 shifts every figure
+in that column by 5% — enough to invent a regression across a bump, and it
+had to be reverse-engineered from v0.5.0's own numbers to re-measure this
+table. Divide by 1048576.
 
 ⚠️ **Nothing has regressed across these bumps, and the input is why** — it grew
 with the releases, from 27,875 lines of Markdown at v0.2.7 to 28,940 at v0.4.0
 to 30,321 at v0.4.1, which gave every opcode entry a worked example, to 30,339
-at v0.4.2 and **30,495** now. Check the input size before chasing a time:
+at v0.4.2, 30,495 at v0.5.0 and **30,689** now. Check the input size before
+chasing a time:
 v0.4.1 was +4.8% of input for +2.7% of interpreted time and +3.8% of its peak.
 ⚠️ **v0.4.2 added eighteen lines and every time above still moved**, by 3–6%,
 which is the whole argument for the rule below: at +0.06% of input there is
 nothing for a real regression to be made of. v0.5.0 is +0.5% of input and the
 times barely moved at all — the machine read 4.41s both releases — while its
 peak went 62 MB to 64 and the compiled peak 37 to 38. Read those two as the
-session unless something repeats them. Check it with
+session unless something repeats them. v0.5.1 is +0.6% of input and every
+time above came out **faster** than v0.5.0's by 2–3%, on a release whose
+notes say *nothing else changed* — so the session is the whole of it, which
+is the rule two paragraphs down said it would be. Check it with
 `wc -l vendor/algol24/spec/ALGOL-24.md vendor/algol24/vm/REFERENCE.md
 vendor/algol24-library/REFERENCE.md`.
 
@@ -557,11 +583,18 @@ session's machine was simply faster.
 
 ⚠️ **The tree-walker's peak RSS is not reproducible, and the single figure this
 table used to carry was a fiction.** Five runs of the same binary over the same
-documents in one sitting answered 539, 356, 443, 355 and 539 MB — a factor of
-1.5 — while the time held inside 48.6–49.4s. So it is a range now. The other
-two are steady to the megabyte (37, and 62 against 61.7–62.2), and the machine's
-is the only one the page quotes; nothing here depended on the interpreter's.
-Do not read a movement inside that band as anything.
+documents in one sitting answered 539, 356, 443, 355 and 539 MB at v0.5.0 — a
+factor of 1.5 — while the time held inside 48.6–49.4s. So it is a range.
+⚠️ **AND THE SPREAD ITSELF IS SESSION-DEPENDENT, which is the sharper
+version of the rule.** Five runs at v0.5.1 answered 546.3, 547.6, 546.5,
+547.6 and 546.9 MB — steady to the megabyte, at the top of v0.5.0's band. So
+a tight band is not evidence the figure is reproducible, and a wide one is not
+evidence of a change; take five runs every time and quote what they say.
+⚠️ **THE COMPILED PEAK MOVES TOO, and this file called it steady.** Nine runs
+at v0.5.1 spanned 36.2–40.0 MB with eight of them inside 38–39, so 38 is a
+centre rather than a measurement. The machine's is the steadiest (65.0–66.3)
+and is the only one the page quotes; nothing here depended on the
+interpreter's. Do not read a movement inside any of those bands as anything.
 
 Two movements since are real, and each is a release doing what it said. v0.2.4's
 collector for the tree-walker cost it 18% on a workload that allocates this hard
@@ -571,7 +604,7 @@ the ~13% claimed) and buys the memory column above: a String used to come from
 an arena that never freed, so every `Str` and every `+` was permanent.
 
 `--algol-loop` turns off the hand-written C dispatch loop v0.2.5 introduced, so
-the pair above measures it: **1.64×** here, against the 1.51× that release
+the pair above measures it: **1.62×** here, against the 1.51× that release
 claims. Worth keeping as an independent check of someone else's headline figure
 — and note it moved with v0.2.6, the loop being where the new write barrier
 falls.
@@ -668,6 +701,34 @@ Beyond the language reference, what bites when writing the generator:
   arbitrary byte cannot be appended at all. The generator uses none of this —
   it writes text through `gen/Template.a24` — so this is here for the page's
   sake and for the next thing that needs bytes.
+- ⚠️ **FOUR BYTES ARE `PutSingle`/`GetSingle` AS OF v0.5.1, AND `Single` IS
+  NOT A TYPE** — `[RT-022]`, `[TYP-014]`, `[FUN-014]`. IEEE binary32 is the
+  format at the boundary with C and nothing else will do there, a GPU vertex,
+  a GL uniform and an SDL 3 coordinate each being four bytes. `GetSingle` is
+  exact, every binary32 being a Double; `PutSingle` is **the one place in the
+  language that rounds**, to nearest with ties to even, so
+  `PutSingle (0, 0.1)` reads back `0.10000000149011612`.
+  ⚠️ **`var S : Single` IS REFUSED, and that is the feature.**
+  `'Single' may be written only in an external declaration.` — `TypeOf`
+  answers `Double`, nothing rounds because a type was written, and
+  `X is Single` is not a question the language answers. `[VAR-018]` has the
+  reason: on a variable the word would read as a precision and hold a Double.
+  A foreign parameter or result may be declared `Single` and is then a C
+  `float` — `function Ldexpf (X : Single, E : Integer) : Single; external
+  'ldexpf';` answers 4.0 for `(0.5, 3)` under `algvm`, which has FFI where
+  the vendored `algc` has none.
+  ⚠️ **Overflow refuses where underflow does not**: a finite Double past
+  binary32's largest finite is `Double 1.0E39 is too large to use here.`,
+  the sentence a too-large Integer already gets, while underflow becomes zero
+  and `Infinity` and `NaN` pass through.
+  ⚠️ **THE 17× ON THE PAGE IS `prism`'S AND STAYS ATTRIBUTED**, because this
+  generator writes no floats at all — 1052 ns a value hand-assembled against
+  62, measured by a voxel engine over SDL 3 and OpenGL ES. What IS measurable
+  here is the half that makes it credible: compiled, `PutSingle` is 41 ns
+  against `PutDouble`'s 37 and `PutInt`'s 26 over 2M calls, five runs inside
+  40.5–43.5, so the width costs nothing and the 17× was all hand-assembly.
+  Upstream reads the two as equal (62 against 63) on its own machine; the
+  ratio is the claim, not either number.
 - ⚠️ **A COLLECTION LITERAL WHOSE LAST ELEMENT CALLS SOMETHING WAS UNSAFE
   UNTIL v0.4.2**, in every compiled Algol-24 program — `['head', N, Spin ()]`,
   a List and a Map alike. The literal is emitted as a chain of calls and every
@@ -847,6 +908,14 @@ Beyond the language reference, what bites when writing the generator:
   available in this build`. The library's `.so` shims are gitignored build
   products and are absent from a fresh submodule clone until its `build.sh`
   runs.
+- ⚠️ **A LOOP BODY OF MORE THAN ONE STATEMENT NEEDS `begin` … `end`, and a
+  program has NO outer `begin`/`end` at all.** `while C do S1; S2; end` is
+  `Expect expression!` pointing at the `end` — a message that names neither
+  the loop nor the real fault, and which moves to a LATER line than the
+  mistake, so it reads as a problem with whatever follows. `while C do begin
+  … end` is the form, with **no** semicolon after that `end`, and top-level
+  statements sit bare in the file: wrapping a program in `begin … end` fails
+  the same way. `conformance/0054` is the model. Cost two rounds here.
 - There is no range form in a `for`: `for var I in 1 .. 20 do` is
   `Expect 'do' after 'for ... in' clause.` Walk a collection, or use `while`.
 - The output directory must already exist. `build.sh` mkdirs first.
@@ -913,7 +982,7 @@ that the compiler formula lacks the library.
 
 ⚠️ **`pre-1.0` is off the page, and *alpha* is spent.** Both meant one thing:
 a library written in Algol-24 rather than bolted into the runtime. It shipped as
-`algol24-library` v0.1.0, so the hero reads `v0.5.0 · library v0.3.1 · on
+`algol24-library` v0.1.0, so the hero reads `v0.5.1 · library v0.3.1 · on
 Homebrew` and the library band says in as many words that this is what alpha
 meant. Do not reintroduce a hedge for something that has arrived.
 

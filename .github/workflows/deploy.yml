@@ -152,7 +152,14 @@ jobs:
         # Nothing published comes from an image. The artifact is still the
         # COMPILED site, which every other step has already checked; this only
         # asks whether the machine answers the same from a file as from source.
-        # It costs about four seconds, algvm having been built above.
+        #
+        # It costs about thirty seconds, and almost all of that is the text
+        # check rather than the machine: an --emit is 0.29s plain and 6.87s
+        # under ALG_TEXT_CHECK, writing an image being almost all text
+        # handling, so the two emits below are most of the clock. The image
+        # run is 4.0s and the test image runs in 0.04 -- --test leaves every
+        # bare statement out, so no Markdown is read at all. algvm itself was
+        # built by the step above.
         env:
           ALG_TEXT_CHECK: '1'
         run: |

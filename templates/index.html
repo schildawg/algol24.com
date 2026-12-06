@@ -465,7 +465,7 @@ Double 1.0E39 is too large to use here.</span></pre>
       <div class="facts">
         <div class="fact"><b>{{OPCODES}}</b><span>opcodes, one reference entry each</span></div>
         <div class="fact"><b>149</b><span>tests of the machine itself</span></div>
-        <div class="fact"><b>292</b><span>cases it answers like the others</span></div>
+        <div class="fact"><b>293</b><span>cases it answers like the others</span></div>
       </div>
       <p>Each of those entries carries a <em>worked example</em> as of v0.4.1 — a whole
          program, and the window of <code>algvm --list</code> where that instruction
@@ -481,18 +481,18 @@ Double 1.0E39 is too large to use here.</span></pre>
          it under each processor in turn and the bytes that come out do not move.</p>
 <pre>$ ./build.sh                    <span class="com"># the compiled generator, 0.19s</span>
 $ mv site site-cc &amp;&amp; mkdir site
-$ algvm gen/Main.a24            <span class="com"># the machine, 4.59s</span>
+$ algvm gen/Main.a24            <span class="com"># the machine, 4.49s</span>
 $ diff -r site-cc site          <span class="com"># and it prints nothing</span></pre>
       <p>Starting it meant compiling first, every time, and as of v0.5.0 it does not
          have to. <code>algvm --emit</code> writes the bytecode out as a file and
          <code>algvm</code> runs that instead of a source tree:</p>
 <pre>$ algvm --emit gen/Main.a24 --out=gen.a24b
-$ algvm gen.a24b                <span class="com"># the same four pages, 4.34s</span></pre>
-      <p>Which is a quarter of a second off 4.59s, and saying so is more use than
+$ algvm gen.a24b                <span class="com"># the same four pages, 4.24s</span></pre>
+      <p>Which is a quarter of a second off 4.49s, and saying so is more use than
          quoting the headline. The release measures a game whose start-up falls from
          3.4s to 0.02, because almost all of it was compiling; this generator is the
-         opposite case. Compiling it costs 252ms of the 4.59 — 7 to scan, 223 to parse,
-         4 to resolve, 8 to check, 10 to emit — so an image saves those 252ms and
+         opposite case. Compiling it costs 250ms of the 4.49 — 7 to scan, 222 to parse,
+         4 to resolve, 8 to check, 9 to emit — so an image saves those 250ms and
          nothing else, the remaining four seconds being the machine actually running.
          The feature is worth exactly the ratio between those two numbers, and here
          that ratio is 6%.</p>
@@ -501,14 +501,14 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.34s</
          runs. An image is a build artifact and not a second seed: it carries the
          release that wrote it, and any other build refuses it rather than running
          bytes it would read as different instructions.</p>
-<pre>$ algvm gen-0.5.1.a24b
-<span class="out">This image was written by algvm 0.5.1 and this is algvm 0.5.2.  Re-emit it.</span></pre>
-      <p>That has now happened at two release boundaries in a row, and both times
+<pre>$ algvm gen-0.5.2.a24b
+<span class="out">This image was written by algvm 0.5.2 and this is algvm 0.5.3.  Re-emit it.</span></pre>
+      <p>That has now happened at three release boundaries in a row, and every time
          the two images of this generator differed in <strong>exactly one byte</strong>
-         — the patch digit stamped in the header, neither release having added an
-         opcode. Which is the whole reason the check cannot be on the bytes: nothing
-         in them says whether they still mean the same instructions, so the only
-         thing left to ask is which build wrote them.</p>
+         — the patch digit stamped in the header, none of those releases having added
+         an opcode. Which is the whole reason the check cannot be on the bytes: nothing
+         in them says whether they still mean the same instructions, so the only thing
+         left to ask is which build wrote them.</p>
       <p>That refusal is what makes an image safe to hand to somebody rather than a
          trap to document. An opcode's <em>number</em> has never been part of this
          language's interface — the machine renumbers them freely, and the advice for
@@ -522,14 +522,14 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.34s</
          its test bodies put in, so one file cannot serve both. This generator's own
          124 tests run from one of each and report identically, and asking either
          image for the other mode is refused by name instead of answered wrongly. Its own gate compares the two paths over the
-         whole corpus: 228 programs answer identically from a file and from their
+         whole corpus: 229 programs answer identically from a file and from their
          source, and the 64 the emitter refuses are checked to refuse the same way
          either way.</p>
       <p>It also hosts the compiler: run <code>algc</code> <em>on</em> the machine and
          ask it for C, and the C is byte-identical to what a native <code>algc</code>
          emits — the whole front end and the whole back end, running as bytecode,
          agreeing to the byte.</p>
-      <p>The tree-walking interpreter is the slow one — 50.7s for the same four pages,
+      <p>The tree-walking interpreter is the slow one — 50.0s for the same four pages,
          having gained a collector of its own in v0.2.4 — and it agrees to the byte as
          well. A disagreement would be a bug in whichever processor is the odd one out,
          and that is most of what building a third one was for.</p>
@@ -633,9 +633,9 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.34s</
       <div class="facts">
         <div class="fact"><b>{{RULES}}</b><span>rules, each claimed by a case</span></div>
         <div class="fact"><b>252</b><span>unit tests in Algol-24</span></div>
-        <div class="fact"><b>294</b><span>cases in the corpus</span></div>
+        <div class="fact"><b>295</b><span>cases in the corpus</span></div>
       </div>
-      <p>Every case runs interpreted and compiled, and every run must be green; the 292
+      <p>Every case runs interpreted and compiled, and every run must be green; the 293
          conformance and refusal cases run on the machine as well. A case the interpreter
          gets right and the compiled program gets wrong is a gap, and a gap is a failure
          rather than a note. A defect's test is stranger still: it records the wrong
@@ -717,6 +717,43 @@ Uncaught: Foreign calls are not available in this build: 'abs' cannot be reached
          variable inside a closure's frame, and two test blocks at once. Every one of
          them is a pair of ordinary features that no case had yet been written to
          cross.</p>
+      <p>v0.5.3 is two more from the same program, both of them in the two back ends,
+         and the first is a shape anybody writes: <strong>a subprogram declared inside
+         another could not call itself.</strong> A top-level one recurses because a
+         global is bound before any body runs; a nested one is a local, and both
+         emitters bound that local <em>after</em> compiling its body — so the name was
+         in no capture list and a recursive helper kept private to the function that
+         uses it did not work.</p>
+<pre>$ algc nested.a24               <span class="com"># v0.5.2, the interpreter</span>
+<span class="out">5</span>
+$ algvm nested.a24              <span class="com"># v0.5.2, the machine</span>
+<span class="out">Uncaught: Undefined variable 'Down'.
+       at nested.a24:7</span>
+$ ./nested                      <span class="com"># v0.5.2, compiled</span>
+<span class="out">Uncaught: Undefined variable 'Down'.</span></pre>
+      <p><strong>The tree-walking interpreter was the one that was right again</strong>,
+         which is twice in two releases — and the specification needed no change either
+         time, because a free name in a body is resolved when the body runs and it
+         already said so. All three answer <code>5</code> as of v0.5.3, along with a
+         sibling declared above, a sibling declared below, two levels deep and genuine
+         mutual recursion. A nested subprogram inside a block or an <code>if</code> arm
+         is still not hoisted, and the release says so rather than leaving it to be
+         found.</p>
+      <p>The second is the kind of fault this whole page is about. <strong>A compiled
+         <code>test</code> block left its locals registered as collector roots</strong>
+         — four locals, four roots, accumulating across every passing test — so the
+         collector later followed a pointer into a frame that no longer existed. Not a
+         wrong answer and not a refusal: a crash inside the collector, arbitrarily
+         later, and only when the heap's timing lines up. <strong>Nothing could see
+         it.</strong> This generator's own suite, compiled, passes at v0.5.2 and passes
+         there under <code>ALG_POISON=1</code> as well — poisoning withholds released
+         heap bodies, and this was a dangling pointer into the stack, which is not the
+         same thing.</p>
+      <p>So the fix comes with a counter that is always on, and it costs one integer
+         compare per test: <em>The test 'X' left N root(s) registered.</em> Running
+         these 124 tests through the compiled back end is new here — the suite has
+         always run interpreted and on the machine, never as C — and it is now a
+         fourth way of asking the same question, with nothing left behind.</p>
       <p>Then there is the compiler itself. It compiles itself, compiles itself again
          with the result, and the two emissions must be byte-identical. That is a
          determinism check as much as a correctness one — no hash-order iteration, no

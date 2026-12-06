@@ -599,7 +599,7 @@
        and compiles itself — and so are the bytecode machine that runs it and the
        library that comes with it.</p>
 
-    <p class="status">v0.5.3 &middot; library <b>v0.3.1</b> &middot; on Homebrew</p>
+    <p class="status">v0.5.4 &middot; library <b>v0.3.1</b> &middot; on Homebrew</p>
 
     <div class="cta">
       <a class="btn btn-primary" href="#install">Install</a>
@@ -636,7 +636,7 @@ BostonCream().<span class="fn">Cook</span>();</pre>
 $ brew trust schildawg/algol24
 $ brew install algol24-vm
 $ algvm --version
-<span class="out">algvm 0.5.3</span></pre>
+<span class="out">algvm 0.5.4</span></pre>
       <p>The middle line is required rather than advisory: Homebrew will not load a
          formula from a third-party tap until you have said that you trust it.</p>
       <p>That is the machine with the library beside it, installed where a
@@ -648,7 +648,7 @@ $ algvm --version
          C out of the language, or a binary with no runtime to carry:</p>
 <pre>$ brew install algol24
 $ algc --version
-<span class="out">algc 0.5.3</span></pre>
+<span class="out">algc 0.5.4</span></pre>
       <p>Both formulae carry the library as of v0.5.0, pinned to the same release, so
          either one alone is a working setup. Before it this second one installed a
          language with nothing to write programs against: <code>uses graph;</code>
@@ -987,7 +987,7 @@ Double 1.0E39 is too large to use here.</span></pre>
       <div class="facts">
         <div class="fact"><b>80</b><span>opcodes, one reference entry each</span></div>
         <div class="fact"><b>149</b><span>tests of the machine itself</span></div>
-        <div class="fact"><b>293</b><span>cases it answers like the others</span></div>
+        <div class="fact"><b>297</b><span>cases it answers like the others</span></div>
       </div>
       <p>Each of those entries carries a <em>worked example</em> as of v0.4.1 — a whole
          program, and the window of <code>algvm --list</code> where that instruction
@@ -1003,18 +1003,18 @@ Double 1.0E39 is too large to use here.</span></pre>
          it under each processor in turn and the bytes that come out do not move.</p>
 <pre>$ ./build.sh                    <span class="com"># the compiled generator, 0.19s</span>
 $ mv site site-cc &amp;&amp; mkdir site
-$ algvm gen/Main.a24            <span class="com"># the machine, 4.49s</span>
+$ algvm gen/Main.a24            <span class="com"># the machine, 4.65s</span>
 $ diff -r site-cc site          <span class="com"># and it prints nothing</span></pre>
       <p>Starting it meant compiling first, every time, and as of v0.5.0 it does not
          have to. <code>algvm --emit</code> writes the bytecode out as a file and
          <code>algvm</code> runs that instead of a source tree:</p>
 <pre>$ algvm --emit gen/Main.a24 --out=gen.a24b
-$ algvm gen.a24b                <span class="com"># the same four pages, 4.24s</span></pre>
-      <p>Which is a quarter of a second off 4.49s, and saying so is more use than
+$ algvm gen.a24b                <span class="com"># the same four pages, 4.39s</span></pre>
+      <p>Which is a quarter of a second off 4.65s, and saying so is more use than
          quoting the headline. The release measures a game whose start-up falls from
          3.4s to 0.02, because almost all of it was compiling; this generator is the
-         opposite case. Compiling it costs 250ms of the 4.49 — 7 to scan, 222 to parse,
-         4 to resolve, 8 to check, 9 to emit — so an image saves those 250ms and
+         opposite case. Compiling it costs 254ms of the 4.65 — 7 to scan, 225 to parse,
+         5 to resolve, 7 to check, 10 to emit — so an image saves those 254ms and
          nothing else, the remaining four seconds being the machine actually running.
          The feature is worth exactly the ratio between those two numbers, and here
          that ratio is 6%.</p>
@@ -1023,9 +1023,9 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.24s</
          runs. An image is a build artifact and not a second seed: it carries the
          release that wrote it, and any other build refuses it rather than running
          bytes it would read as different instructions.</p>
-<pre>$ algvm gen-0.5.2.a24b
-<span class="out">This image was written by algvm 0.5.2 and this is algvm 0.5.3.  Re-emit it.</span></pre>
-      <p>That has now happened at three release boundaries in a row, and every time
+<pre>$ algvm gen-0.5.3.a24b
+<span class="out">This image was written by algvm 0.5.3 and this is algvm 0.5.4.  Re-emit it.</span></pre>
+      <p>That has now happened at four release boundaries in a row, and every time
          the two images of this generator differed in <strong>exactly one byte</strong>
          — the patch digit stamped in the header, none of those releases having added
          an opcode. Which is the whole reason the check cannot be on the bytes: nothing
@@ -1044,14 +1044,14 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.24s</
          its test bodies put in, so one file cannot serve both. This generator's own
          124 tests run from one of each and report identically, and asking either
          image for the other mode is refused by name instead of answered wrongly. Its own gate compares the two paths over the
-         whole corpus: 229 programs answer identically from a file and from their
+         whole corpus: 233 programs answer identically from a file and from their
          source, and the 64 the emitter refuses are checked to refuse the same way
          either way.</p>
       <p>It also hosts the compiler: run <code>algc</code> <em>on</em> the machine and
          ask it for C, and the C is byte-identical to what a native <code>algc</code>
          emits — the whole front end and the whole back end, running as bytecode,
          agreeing to the byte.</p>
-      <p>The tree-walking interpreter is the slow one — 50.0s for the same four pages,
+      <p>The tree-walking interpreter is the slow one — 50.6s for the same four pages,
          having gained a collector of its own in v0.2.4 — and it agrees to the byte as
          well. A disagreement would be a bug in whichever processor is the odd one out,
          and that is most of what building a third one was for.</p>
@@ -1155,9 +1155,9 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.24s</
       <div class="facts">
         <div class="fact"><b>304</b><span>rules, each claimed by a case</span></div>
         <div class="fact"><b>252</b><span>unit tests in Algol-24</span></div>
-        <div class="fact"><b>295</b><span>cases in the corpus</span></div>
+        <div class="fact"><b>299</b><span>cases in the corpus</span></div>
       </div>
-      <p>Every case runs interpreted and compiled, and every run must be green; the 293
+      <p>Every case runs interpreted and compiled, and every run must be green; the 297
          conformance and refusal cases run on the machine as well. A case the interpreter
          gets right and the compiled program gets wrong is a gap, and a gap is a failure
          rather than a note. A defect's test is stranger still: it records the wrong
@@ -1276,6 +1276,45 @@ $ ./nested                      <span class="com"># v0.5.2, compiled</span>
          these 124 tests through the compiled back end is new here — the suite has
          always run interpreted and on the machine, never as C — and it is now a
          fourth way of asking the same question, with nothing left behind.</p>
+      <p>v0.5.4 is four more, and three of them were one mistake wearing different
+         coats: a question about a <em>name</em> answered at the wrong scope.
+         <strong>A field may be named after anything a declaration elsewhere already
+         uses.</strong> The rule has always said a bare name inside a method reaches a
+         local, a capture, a visible <em>variable</em>, then a field of the receiver —
+         and a subprogram is no variable. Two processors read that step as <em>any</em>
+         visible declaration, so a field named after an imported function never got
+         its turn.</p>
+      <p>From inside the class nothing looked wrong, because the constructor's write
+         and the method's read went to the same wrong place and agreed with each
+         other. <strong>The write is where the damage was, and it landed in another
+         file.</strong></p>
+<pre>$ algc sign.a24                 <span class="com"># v0.5.3</span>
+<span class="out">hello!
+nil
+Uncaught: Can only call functions and classes.
+       at modules/Signage.a24:30</span></pre>
+      <p>The first line is the class reading its own field and getting it right. The
+         second is the same field from outside — forever nil. The third is a unit this
+         program never touched, reported at its own line number, because constructing
+         one instance had overwritten the function it exports. Where the name is a
+         <em>class</em> rather than a function the write replaces the class, and
+         nothing can construct one afterwards. All three lines read
+         <code>hello! / hello / 7</code> as of v0.5.4.</p>
+      <p><strong>No processor was reliably the right one this time</strong>, which is
+         the more useful lesson than any of the four defects. The compiled back end
+         was alone in getting that first one right — it happened to keep two tables
+         where the others kept one. A field holding a subprogram, which is how a
+         button's click handler is written, could be called interpreted and on the
+         machine and <em>not</em> compiled. And a <code>const</code> in a unit reached
+         only through others refused an assignment three files away in <strong>all
+         three</strong>, because one table answered for the whole program where
+         <code>uses</code> is not transitive.</p>
+      <p>The fourth is the one to read if you only read one. The front end had been
+         <em>warning</em> about a correct program on every processor — measuring a
+         construction's arity against a procedure of that name in a unit the file
+         cannot even see. A name the program declares as a type is now left alone:
+         giving up a warning costs nothing, and a false one costs the reader's trust
+         in the rest of them.</p>
       <p>Then there is the compiler itself. It compiles itself, compiles itself again
          with the result, and the two emissions must be byte-identical. That is a
          determinism check as much as a correctness one — no hash-order iteration, no

@@ -465,7 +465,7 @@ Double 1.0E39 is too large to use here.</span></pre>
       <div class="facts">
         <div class="fact"><b>{{OPCODES}}</b><span>opcodes, one reference entry each</span></div>
         <div class="fact"><b>149</b><span>tests of the machine itself</span></div>
-        <div class="fact"><b>300</b><span>cases it answers like the others</span></div>
+        <div class="fact"><b>309</b><span>cases it answers like the others</span></div>
       </div>
       <p>Each of those entries carries a <em>worked example</em> as of v0.4.1 — a whole
          program, and the window of <code>algvm --list</code> where that instruction
@@ -479,36 +479,44 @@ Double 1.0E39 is too large to use here.</span></pre>
       <p>This page is the evidence, and the check runs on every push. The generator
          that builds it is 2,374 lines of Algol-24 reading 30,000 lines of Markdown; run
          it under each processor in turn and the bytes that come out do not move.</p>
-<pre>$ ./build.sh                    <span class="com"># the compiled generator, 0.21s</span>
+<pre>$ ./build.sh                    <span class="com"># the compiled generator, 0.20s</span>
 $ mv site site-cc &amp;&amp; mkdir site
-$ algvm gen/Main.a24            <span class="com"># the machine, 4.70s</span>
+$ algvm gen/Main.a24            <span class="com"># the machine, 4.76s</span>
 $ diff -r site-cc site          <span class="com"># and it prints nothing</span></pre>
       <p>Starting it meant compiling first, every time, and as of v0.5.0 it does not
          have to. <code>algvm --emit</code> writes the bytecode out as a file and
          <code>algvm</code> runs that instead of a source tree:</p>
 <pre>$ algvm --emit gen/Main.a24 --out=gen.a24b
-$ algvm gen.a24b                <span class="com"># the same four pages, 4.42s</span></pre>
-      <p>Which is a quarter of a second off 4.70s, and saying so is more use than
+$ algvm gen.a24b                <span class="com"># the same four pages, 4.49s</span></pre>
+      <p>Which is a quarter of a second off 4.76s, and saying so is more use than
          quoting the headline. The release measures a game whose start-up falls from
          3.4s to 0.02, because almost all of it was compiling; this generator is the
-         opposite case. Compiling it costs 254ms of the 4.70 — 7 to scan, 224 to parse,
-         6 to resolve, 8 to check, 9 to emit — so an image saves those 254ms and
+         opposite case. Compiling it costs 251ms of the 4.76 — 7 to scan, 220 to parse,
+         5 to resolve, 8 to check, 11 to emit — so an image saves those 251ms and
          nothing else, the remaining four seconds being the machine actually running.
          The feature is worth exactly the ratio between those two numbers, and here
-         that ratio is 6%.</p>
+         that ratio is 5%.</p>
       <p>A file says which kind it is by its first four bytes rather than by its name,
          so <code>.a24b</code> is a convention and an image called <code>.txt</code>
          runs. An image is a build artifact and not a second seed: it carries the
          release that wrote it, and any other build refuses it rather than running
          bytes it would read as different instructions.</p>
-<pre>$ algvm gen-0.5.4.a24b
-<span class="out">This image was written by algvm 0.5.4 and this is algvm 0.5.5.  Re-emit it.</span></pre>
-      <p>That has now happened at five release boundaries in a row, and every time
-         the two images of this generator differed in <strong>exactly one byte</strong>
-         — the patch digit stamped in the header, none of those releases having added
-         an opcode. Which is the whole reason the check cannot be on the bytes: nothing
-         in them says whether they still mean the same instructions, so the only thing
-         left to ask is which build wrote them.</p>
+<pre>$ algvm gen-0.5.5.a24b
+<span class="out">This image is format 1 and this algvm reads format 2.  Re-emit it.</span></pre>
+      <p>That is a <em>different</em> refusal from the one the paragraph above
+         describes, and the two answer different questions. The release says whether
+         the bytecode is this machine's; the format version says whether the wrapper
+         around it can be read at all. A reader that could not tell them apart would
+         report an encoding it has never seen as a stale program.</p>
+      <p>For five releases running the two images of this generator differed in
+         <strong>exactly one byte</strong> — the patch digit in the header, none of
+         those releases having added an opcode — and v0.5.7 ends that run: the format
+         itself changed, so the image went from 34,381 bytes to 49,984 and
+         <strong>29,895 of them differ</strong>. What it bought is a diagnostic naming
+         the right file, because a chunk records one per line-table entry now rather
+         than one for the whole chunk. Which is the whole reason the check cannot be
+         on the bytes: nothing in them says whether they still mean the same
+         instructions, so the only thing left to ask is which build wrote them.</p>
       <p>That refusal is what makes an image safe to hand to somebody rather than a
          trap to document. An opcode's <em>number</em> has never been part of this
          language's interface — the machine renumbers them freely, and the advice for
@@ -522,14 +530,14 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.42s</
          its test bodies put in, so one file cannot serve both. This generator's own
          124 tests run from one of each and report identically, and asking either
          image for the other mode is refused by name instead of answered wrongly. Its own gate compares the two paths over the
-         whole corpus: 236 programs answer identically from a file and from their
+         whole corpus: 245 programs answer identically from a file and from their
          source, and the 64 the emitter refuses are checked to refuse the same way
          either way.</p>
       <p>It also hosts the compiler: run <code>algc</code> <em>on</em> the machine and
          ask it for C, and the C is byte-identical to what a native <code>algc</code>
          emits — the whole front end and the whole back end, running as bytecode,
          agreeing to the byte.</p>
-      <p>The tree-walking interpreter is the slow one — 51.3s for the same four pages,
+      <p>The tree-walking interpreter is the slow one — 53.9s for the same four pages,
          having gained a collector of its own in v0.2.4 — and it agrees to the byte as
          well. A disagreement would be a bug in whichever processor is the odd one out,
          and that is most of what building a third one was for.</p>
@@ -542,7 +550,7 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.42s</
          freed, so every <code>Str</code> and every <code>+</code> was held for the life
          of the process.</p>
       <p>Building this site is the measurement. Peak memory fell from <strong>84 MB to
-         38 MB</strong> compiled and from <strong>321 MB to 66 MB</strong> on the machine,
+         43 MB</strong> compiled and from <strong>321 MB to 66 MB</strong> on the machine,
          for about 15% more time on the machine and none measurable anywhere else. It is
          easy to misremember any of this as a feature of the machine, and it is not.</p>
       <p>A runtime error now says where it happened, file and line, under the interpreter
@@ -633,9 +641,9 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.42s</
       <div class="facts">
         <div class="fact"><b>{{RULES}}</b><span>rules, each claimed by a case</span></div>
         <div class="fact"><b>252</b><span>unit tests in Algol-24</span></div>
-        <div class="fact"><b>302</b><span>cases in the corpus</span></div>
+        <div class="fact"><b>311</b><span>cases in the corpus</span></div>
       </div>
-      <p>Every case runs interpreted and compiled, and every run must be green; the 300
+      <p>Every case runs interpreted and compiled, and every run must be green; the 309
          conformance and refusal cases run on the machine as well. A case the interpreter
          gets right and the compiled program gets wrong is a gap, and a gap is a failure
          rather than a note. A defect's test is stranger still: it records the wrong
@@ -648,7 +656,7 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.42s</
          turned out to be one bug, and its worst shape read a program-level variable as an
          imported enumeration's member, so every assignment to it was discarded in
          silence.</p>
-      <p>It has grown by six since, and this site found one of them: a line of text
+      <p>It has grown by seven since, and this site found one of them: a line of text
          coming back two characters short, because a cache remembering how many
          <em>characters</em> a string has was keyed on <em>where its bytes were</em>.
          Safe while text came from an allocator that never freed; wrong the moment a
@@ -671,7 +679,7 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.42s</
          between them, so a declaration can take a value no run of that program could
          produce.</p>
 <pre>$ ./defects.sh
-<span class="out">0 reproducing, 22 fixed, of 22 checked</span></pre>
+<span class="out">0 reproducing, 23 fixed, of 23 checked</span></pre>
       <p>That harness is the only one here written to <em>fail</em>: each report is
          reduced to the smallest program that shows it and run under whichever
          processors disagree, so the sweep goes green only when every one is fixed and
@@ -830,6 +838,49 @@ $ algc --compile closures.a24  <span class="com"># v0.5.4, the C back end</span>
          none to find — three identical wrong answers are no divergence. That is what
          the corpus is for, and why its figure moves on a release where the processors
          never argued.</p>
+      <p>v0.5.6 and v0.5.7 are ten more, and the one worth putting on a page is three
+         lines long. <strong>A nested subprogram read — and wrote — the enclosing
+         frame's variable wherever the two shared a name</strong>, compiled. So a
+         parameter answered something nobody passed, and an assignment to a local
+         changed a variable it never mentioned:</p>
+<pre>$ algc shadow.a24              <span class="com"># v0.5.5, interpreted — and the machine agrees</span>
+<span class="out">Inner sees 4
+Outer sees the outer width</span>
+$ ./shadow                     <span class="com"># v0.5.5, the same program compiled</span>
+<span class="out">Inner sees the outer width
+Outer sees 99</span></pre>
+      <p>Two wrong answers in a three-line program, with nothing reported either way.
+         A capture is the <em>furthest</em> binding such a subprogram has, not the
+         nearest, and the compiled back end had it backwards. Both lines read correctly
+         as of v0.5.7.</p>
+      <p>Three of the ten were correct programs <em>refused</em> rather than wrong
+         answers, and two of those were refused by every processor at once — the shared
+         front end again. A field named after a unit the file imports could be neither
+         read nor called. And a type deduced from an initializer was not carried out of
+         the unit that declared it, so <code>const Pi := 3.14…</code> in the library
+         made an expression of Doubles <em>untyped</em> three files away and a written
+         type turned it down.</p>
+      <p>One report was not a defect at all, and the answer to it is the only change
+         the <em>language</em> took this time — a sentence rather than a behavior.
+         Where a top-level subprogram is visible, a bare call inside a class reaches it
+         rather than the class's own member of that name, even at the same argument
+         count. That is the rule as written; what was missing was anyone saying so.</p>
+<pre>$ algc diary.a24
+<span class="out">[WARN] diary.a24:13: 'Jot' is a member of Diary, so the visible subprogram of that name is called instead.
+the unit jotted today</span></pre>
+      <p>The program behaves exactly as it did before — the method is still not the one
+         called. A unit that grows a <code>uses</code> can change which body its own
+         methods reach, and on its first run the new warning found a method in the
+         compiler's own sources that had been dead for releases, shadowed by an
+         identical one an import exported.</p>
+      <p>And one report was a <em>speed</em> fault rather than a wrong one.
+         <code>V &gt;&gt; 47</code> built two to the forty-seventh by multiplying,
+         forty-seven times, each step asking first whether its operand overloads
+         <code>*</code>. Measured here, a shift pair went from <strong>161 ns to
+         27</strong> — six times quicker, with every answer unchanged. That figure is
+         about shifting and this generator shifts nowhere; the program that reported it
+         packs fields into Integers for a living and saw its world build fall from
+         10.9s to 7.1.</p>
       <p>Then there is the compiler itself. It compiles itself, compiles itself again
          with the result, and the two emissions must be byte-identical. That is a
          determinism check as much as a correctness one — no hash-order iteration, no

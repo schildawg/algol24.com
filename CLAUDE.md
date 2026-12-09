@@ -86,7 +86,7 @@ text for the Reference and Opcodes pages. One pinned commit, so the
 documentation on the site cannot drift from the compiler that generated it.
 
 ⚠️ **There are TWO submodules now, pinned to two different releases.**
-`vendor/algol24-library` is at **v0.3.1** where the compiler is at **v0.5.5**,
+`vendor/algol24-library` is at **v0.3.1** where the compiler is at **v0.5.7**,
 and that is not drift: the library is a *user* of the language rather than part
 of it, with its own repository and its own releases. Its `REFERENCE.md` is the
 source of the Library page, on the same terms — the page describes a library
@@ -107,7 +107,7 @@ release actually means for this site. `finished/PLAN-0.2.4.md` there carries
 the root cause of every defect that release closed.
 
 ⚠️ **Pin to a release tag, because a pin can vanish.** The submodules track
-`v0.5.5` and the library's `v0.3.1`. An earlier pin, `01b2778`, was rewritten
+`v0.5.7` and the library's `v0.3.1`. An earlier pin, `01b2778`, was rewritten
 out of the compiler repository's history, and from then on `actions/checkout` failed with
 `upload-pack: not our ref` before a single build step ran — a green local tree
 and a red CI, for a reason that has nothing to do with the site. A tag does not
@@ -232,14 +232,14 @@ Three more things that are only visible by reading several files at once:
   outside like the other three.
 - ⚠️ **THE MACHINE CAN RUN THIS GENERATOR FROM AN IMAGE AS OF v0.5.0, and it
   is worth ONE QUARTER OF A SECOND here.** `algvm --emit gen/Main.a24
-  --out=gen.a24b` writes the bytecode and `algvm gen.a24b` runs it: 4.42s
-  against 4.70s, byte-identical output, verified under `ALG_TEXT_CHECK=1`
+  --out=gen.a24b` writes the bytecode and `algvm gen.a24b` runs it: 4.49s
+  against 4.76s, byte-identical output, verified under `ALG_TEXT_CHECK=1`
   against the compiled site like the other two processors. ⚠️ **The release's
   headline does not apply to this site and the page says so rather than
   quoting it.** Upstream measures a game going from 3.4s to 0.02 because
   almost all of its start-up was compiling; `algvm --time gen/Main.a24` reports
-  this generator at scan 7ms, **parse 224**, resolve 6, check 8, emit 9 — about
-  254ms of 4.70s, so an image saves 6% and the other four seconds are the
+  this generator at scan 7ms, **parse 220**, resolve 5, check 8, emit 11 — about
+  251ms of 4.76s, so an image saves 5% and the other four seconds are the
   machine running. The feature is worth the ratio of those two numbers, and a
   figure borrowed from someone else's program would have overstated it 50×.
   - A file is an image by its **first four bytes** (`A24B`), not its name, so
@@ -252,14 +252,21 @@ Three more things that are only visible by reading several files at once:
     ⚠️ **THE PAGE SHOWS A REAL REFUSAL RATHER THAN A DOCTORED HEADER, and the
     recipe is a `git worktree`.** Check the *previous* tag out beside the
     submodule, build its `algc` and its `algvm` there, emit an image with it,
-    and run that under the pinned machine — which refuses it by name. Done at
-    all five boundaries so far: v0.5.0→v0.5.1 (`cmp -l` reporting `17 60 61`),
-    then `17 61 62`, `17 62 63`, `17 63 64` and v0.5.4→v0.5.5 (`17 64 65`).
-    **Exactly one byte differs every time** — the patch digit of the version string, none of
-    those releases having added an opcode — so the image is 34,381 bytes either
-    way and the refusal turns on that digit alone. Which is the whole reason the check cannot be on the bytes. Re-derive
-    it rather than editing the quoted release numbers by hand, and delete the
-    worktree afterwards.
+    and run that under the pinned machine. Re-derive it rather than editing the
+    quoted numbers by hand, and delete the worktree afterwards.
+    ⚠️ **THERE ARE TWO REFUSALS AND v0.5.7 SWAPPED WHICH ONE THE PAGE SHOWS.**
+    The RELEASE check answers whether the bytecode is this machine's; the
+    FORMAT version answers whether the wrapper can be read at all. For five
+    boundaries the previous release's image tripped the release check and
+    differed in **exactly one byte** — the patch digit, no release having added
+    an opcode, 34,381 bytes either way: `17 60 61`, `17 61 62`, `17 62 63`,
+    `17 63 64`, `17 64 65`. v0.5.7 changed the FORMAT, so a v0.5.5 image now
+    answers *This image is format 1 and this algvm reads format 2.  Re-emit
+    it.* and the comparison is 34,381 bytes against **49,984** with **29,895**
+    differing. ⚠️ **So the one-byte streak is over and the page says so** — what
+    bought the growth is a chunk recording a file per line-table entry, which
+    is what lets a diagnostic name the right file. Check which message comes
+    back before quoting one.
   - ⚠️ **`--test` IS A SECOND IMAGE.** `--test` changes what gets compiled, so
     `--emit --test` writes its own file; `gen/Main.a24`'s 124 tests run from
     one, and asking either image for the other mode is refused by name.
@@ -370,14 +377,14 @@ drift from the page a reader is looking at.
 ⚠️ **EVERYTHING ELSE ON THE PAGE IS A LITERAL, and this is the whole list.**
 Re-measure every one of them on a bump, each from the harness that owns it:
 
-| figure | at v0.5.5 | from |
+| figure | at v0.5.7 | from |
 | --- | --- | --- |
 | unit tests | 252 | `./test.sh` in the compiler repo |
-| cases in the corpus | 302 | `./conform.sh` — *the language: N passed* |
+| cases in the corpus | 311 | `./conform.sh` — *the language: N passed* |
 | machine's own tests | 149 | `./test.sh vm/Vm.a24` (140) **plus `Image.a24`'s own 9** |
-| cases on the machine | 300 | `./vm/conform.sh` — identical **plus** FFI-interpreter |
-| image gate | 236 and 64 | `./vm/image.sh` — identical to the compile, refused before emitting |
-| defects swept | 22 | `./defects.sh` — *N reproducing, N fixed, of N checked* |
+| cases on the machine | 309 | `./vm/conform.sh` — identical **plus** FFI-interpreter |
+| image gate | 245 and 64 | `./vm/image.sh` — identical to the compile, refused before emitting |
+| defects swept | 23 | `./defects.sh` — *N reproducing, N fixed, of N checked* |
 | library units | 11 | the Status table in the library's `CLAUDE.md` |
 | library tests | 888 | `./test.sh` there, the 11 unit lines summed |
 | reference examples | 121 | the same run's `reference:` line |
@@ -430,8 +437,16 @@ figure is a count of defects fixed**, and the page no longer implies either is.
 v0.5.4 is the THIRD release running to leave 22 alone, with four more defects
 and four more cases (`0234`–`0237`, 295 to 299), and v0.5.5 the fourth
 (`0238`–`0240`, 299 to 302). Four defect releases, fourteen defects, and that
-figure has not moved once: treat it as a historical list rather than a running
+figure did not move once: treat it as a historical list rather than a running
 total.
+
+⚠️ **AND THEN IT MOVED, at v0.5.7, to 23** — `prism`'s **P-14**, a located
+diagnostic naming an imported unit's file instead of the root's on the
+machine. So the sweep has started taking that program's reports after six
+releases of not, which is the first entry from it and the reason the guarantee
+band's *grown by six* became *seven*. Re-read the sweep's own listing on a
+bump rather than only its summary line: the figure moving tells you a report
+was added, not which.
 
 ⚠️ **`./fixedpoint.sh`'S QUOTED LINE MOVES WITH THE STATE OF THE SEED, and it
 moved at v0.5.0.** The guarantee band quotes it verbatim and it read *generation
@@ -450,11 +465,11 @@ about which generation it ought to name.
 `harness-example` (78) — which are **not units** and are not in the Status
 table. Sum the eleven that are, or the figure comes out 958.
 
-⚠️ **The machine runs 300 of the 302, and the page says so precisely.** The
-corpus is `conformance/` (233) plus `refusals/` (67) plus `defects/` (2);
+⚠️ **The machine runs 309 of the 311, and the page says so precisely.** The
+corpus is `conformance/` (242) plus `refusals/` (67) plus `defects/` (2);
 `vm/conform.sh` walks the first two and not the third, so *every case under all
-three processors* was an over-claim. 300 is the machine's own figure, from its
-own harness, and both numbers move on a bump — it reports **295 identical to
+three processors* was an over-claim. 309 is the machine's own figure, from its
+own harness, and both numbers move on a bump — it reports **304 identical to
 the fixture plus 5 against an `--ffi` interpreter**, and the site's figure is
 that sum. ⚠️ **The total held at 286 across v0.4.1 by coincidence**: one
 `defects/` case was promoted to `conformance/0225`, so both directories moved
@@ -580,17 +595,17 @@ it would be a fifth way of running the same 124 tests for about a second —
 worth considering, not yet decided.
 
 **There are three processors now, and the generator agrees with itself under
-all of them.** Measured on this machine at v0.5.5, building all four pages —
+all of them.** Measured on this machine at v0.5.7, building all four pages —
 time, and peak resident memory against the same run under v0.2.5, before text
 became collectable:
 
 | | time | peak RSS | RSS at v0.2.5 |
 | --- | --- | --- | --- |
-| compiled to C | **0.21s** | **38 MB** | 84 MB |
-| bytecode, `algvm gen/Main.a24` | **4.70s** | **66 MB** | 321 MB |
-| bytecode, from an image | **4.42s** | 62 MB | |
-| bytecode, `--algol-loop` | **7.73s** | | |
-| tree-walking, `algc gen/Main.a24` | **51.3s** | **562–564 MB** | 1302 MB |
+| compiled to C | **0.20s** | **43 MB** | 84 MB |
+| bytecode, `algvm gen/Main.a24` | **4.76s** | **66 MB** | 321 MB |
+| bytecode, from an image | **4.49s** | 64 MB | |
+| bytecode, `--algol-loop` | **7.76s** | | |
+| tree-walking, `algc gen/Main.a24` | **53.9s** | **575–578 MB** | 1302 MB |
 
 ⚠️ **THE RSS CONVENTION IS BYTES ÷ 1048576, and this file did not say so for
 five releases.** `/usr/bin/time -l` reports *maximum resident set size* in
@@ -603,8 +618,8 @@ table. Divide by 1048576.
 with the releases, from 27,875 lines of Markdown at v0.2.7 to 28,940 at v0.4.0
 to 30,321 at v0.4.1, which gave every opcode entry a worked example, to 30,339
 at v0.4.2, 30,495 at v0.5.0, 30,689 at v0.5.1, 30,870 at v0.5.2, 30,963 at
-v0.5.3, 31,259 at v0.5.4 and **31,480** now. Check the input size before
-chasing a time:
+v0.5.3, 31,259 at v0.5.4, 31,480 at v0.5.5 and **32,065** now. Check the input
+size before chasing a time:
 v0.4.1 was +4.8% of input for +2.7% of interpreted time and +3.8% of its peak.
 ⚠️ **v0.4.2 added eighteen lines and every time above still moved**, by 3–6%,
 which is the whole argument for the rule below: at +0.06% of input there is
@@ -629,20 +644,29 @@ and 51.3 — so across five releases that changed nothing in the language the
 machine has read 4.29, 4.59, 4.49, 4.65 and 4.70. **That spread is the
 instrument, not the program.**
 
-⚠️ **THE DRIFT THIS FILE SUSPECTED AT v0.5.4 WAS NOT ONE, and the rule caught
-it rather than the hunch.** The machine's peak read 65.7 MB mean at v0.5.1,
-65.9 at v0.5.2, 65.5 at v0.5.3 and **67.0** at v0.5.4 — every reading that
-sitting 66.4 or above, which looked like the page's 66 going stale. The note
-here said to leave it and settle at v0.5.5 on a second sitting; v0.5.5 read
-63.5–65.3, **mean 64.3**, the lowest of the five. So v0.5.4 was the outlier
-and 66 is still the centre (65.7, 65.9, 65.5, 67.0, 64.3). ⚠️ **This is the
-one worked example of the band rule paying for itself** — chasing the figure
-would have written 67 and then had to write it back. The compiled peak now
-looks the same way (means 38.4, ~38, 38.5, 39.2, **39.9**, with this sitting's
-whole band 39.0–40.9 above 38) and gets the same treatment: left at 38,
-settle at v0.5.6 on a second sitting that excludes it. Note that v0.5.5 ran
-HOT on time and LOW on the machine's memory in the same sitting, so the two
-columns do not even move together.
+⚠️ **TWO PEAK FIGURES WERE UNDER SUSPICION AND THEY SETTLED OPPOSITE WAYS,
+which is the whole value of having had a rule.** Both were left alone when
+they first looked stale, with a note to decide on a second sitting:
+
+| sitting | machine peak (mean) | compiled peak (mean) |
+| --- | --- | --- |
+| v0.5.1 | 65.7 | 38.4 |
+| v0.5.2 | 65.9 | ~38 |
+| v0.5.3 | 65.5 | 38.5 |
+| v0.5.4 | **67.0** | 39.2 |
+| v0.5.5 | **64.3** | 39.9 |
+| v0.5.7 | **68.4** | **42.7** |
+
+**The machine's SWINGS about a stable centre and stays at 66** — the six means
+average 66.1, and v0.5.4 high then v0.5.5 low then v0.5.7 high is noise rather
+than drift. Chasing it at v0.5.4 would have written 67 and then had to write it
+back. **The compiled one RISES monotonically and moved to 43** — six sittings
+in one direction, the last two bands (39.0–40.9 and 41.2–44.6) excluding 38
+entirely, on +2.5% of input over the same span. ⚠️ **A swing and a trend look
+identical in one sitting**, which is why the rule is two, and why the two
+figures that looked equally stale got different answers. Note also that v0.5.5
+ran HOT on time and LOW on the machine's memory in one sitting, so neither
+column can be used to sanity-check the other.
 Check it with
 `wc -l vendor/algol24/spec/ALGOL-24.md vendor/algol24/vm/REFERENCE.md
 vendor/algol24-library/REFERENCE.md`.
@@ -667,9 +691,11 @@ megabyte, at the top of v0.5.0's 355–539 band. v0.5.2 came out **bimodal** —
 middle, while the time held inside 50.3–51.1s. v0.5.3 went tight again at
 551.3–553.1, landing on the upper of those two clusters, and v0.5.4 read
 511.7 once and then 556.7–558.5 four times — one low outlier rather than two
-clusters — while v0.5.5 was tight again at 562.4–564.3. Six sittings, four
-distributions, and the tight ones have crept upward (547, 552, 558, 563) where
-the loose ones have not. So a tight band is not evidence
+clusters — while v0.5.5 was tight again at 562.4–564.3 and v0.5.7 tight at 575.5–578.1.
+Seven sittings, four distributions, and the tight ones have crept upward
+(547, 552, 558, 563, 577) where the loose ones have not — the same monotone
+shape the compiled peak turned out to have, so this one is worth watching as a
+trend rather than only as noise. So a tight band is not evidence
 the figure is reproducible, a wide one is not evidence of a change, and the
 shape is not even the same kind of thing twice; take five runs every time and
 quote what they say.
@@ -923,6 +949,55 @@ Beyond the language reference, what bites when writing the generator:
     processor ever argued with another.
   `conformance/0238`–`0240`, all three confirmed before and after in a
   worktree.
+- ⚠️ **v0.5.6 AND v0.5.7 ARE TEN MORE DEFECTS AND THE LANGUAGE'S ONE CHANGE IS
+  A WARNING.** Nothing in `gen/` is exposed to any of them. Both releases came
+  from `prism`; `conformance/0241`–`0249` are the cases, and all of the ones
+  below were confirmed before and after against a v0.5.5 worktree.
+  - ⚠️ **A NESTED SUBPROGRAM READ *AND WROTE* THE ENCLOSING FRAME'S VARIABLE
+    WHEREVER THE TWO SHARED A NAME, compiled.** Measured: a three-line program
+    answers `Inner sees 4 / Outer sees the outer width` interpreted and on the
+    machine, and `Inner sees the outer width / Outer sees 99` compiled at
+    v0.5.5 — **two wrong answers, nothing reported either way**. A capture is
+    the FURTHEST binding such a subprogram has, not the nearest `[FUN-009]`.
+    The worst shape in this whole series, and the reason to be on v0.5.7.
+  - **A field named after a UNIT the file imports** could be neither read nor
+    called — `Undefined name 'Length' in unit 'Bells'.` on two processors.
+    `[CLS-019]` again, a fourth kind of name after a subprogram, a class and
+    an enumeration member. The ranking was already inconsistent, which is what
+    settled it: a local of the name won and a file-scope `var` won.
+  - **A deduced type did not cross a `uses`.** `const Pi := 3.14…` has no
+    written type, so an expression of Doubles was *untyped* three files away
+    and `var X : Double := …` refused it `[VAR-003]` — refused on EVERY
+    processor, the shared front end a second release running. Assigning the
+    same expression to an inferred local was accepted, which is how a program
+    carries this for months without meeting it.
+  - **A bare call now reaches a member before a built-in**, where a read
+    already reached a field. So a class may declare and call a method named
+    `Length`. Three processors gave three answers, and at the built-in's own
+    argument count the disagreement was SILENT.
+  - **v0.5.6's one defect**: the pre-pass gathering a unit's declarations
+    claimed every NESTED subprogram as though it were top-level, so a test
+    block's nested `Changed` took the name and a method lost its own call —
+    `Undefined variable 'Changed'` compiled, where both other processors ran
+    it. ⚠️ **The test block was incidental**: an ordinary subprogram does it
+    identically, and the report named a test only because that is where it was
+    met.
+  ⚠️ **SHIFTS STOPPED BEING A MULTIPLICATION A BIT, and it is worth
+  measuring.** `V >> 47` built two to the forty-seventh by multiplying,
+  forty-seven times, each step asking whether its operand overloads `*`.
+  Measured here compiled over 2M iterations: a `<< 17` and `>> 13` pair goes
+  from **161 ns to 27**, six times quicker, with the accumulator identical
+  either way. The generator shifts nowhere so this changes nothing here;
+  `prism`'s own world build went 10.9s to 7.1 and that figure stays theirs.
+  ⚠️ **`[ERR-010]` HAS A SIXTH WARNING and `spec.sh` counts them**, so the
+  upstream figure is 6 now. It reports the silent half of `[MOD-017]`: where a
+  top-level subprogram is visible, a bare call inside a class reaches it rather
+  than the class's own member of that name, **even at the same argument
+  count**. Verified here — two files, `[WARN] diary.a24:13: 'Jot' is a member
+  of Diary, so the visible subprogram of that name is called instead.` and the
+  program prints what it always did. ⚠️ **Nothing in `gen/` raises it**,
+  checked by building: a `uses` added here could start it, and the build does
+  not fail on a warning.
 - ⚠️ **A COLLECTION LITERAL WHOSE LAST ELEMENT CALLS SOMETHING WAS UNSAFE
   UNTIL v0.4.2**, in every compiled Algol-24 program — `['head', N, Spin ()]`,
   a List and a Map alike. The literal is emitted as a chain of calls and every
@@ -1176,7 +1251,7 @@ that the compiler formula lacks the library.
 
 ⚠️ **`pre-1.0` is off the page, and *alpha* is spent.** Both meant one thing:
 a library written in Algol-24 rather than bolted into the runtime. It shipped as
-`algol24-library` v0.1.0, so the hero reads `v0.5.5 · library v0.3.1 · on
+`algol24-library` v0.1.0, so the hero reads `v0.5.7 · library v0.3.1 · on
 Homebrew` and the library band says in as many words that this is what alpha
 meant. Do not reintroduce a hedge for something that has arrived.
 

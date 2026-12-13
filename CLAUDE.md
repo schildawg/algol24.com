@@ -86,7 +86,7 @@ text for the Reference and Opcodes pages. One pinned commit, so the
 documentation on the site cannot drift from the compiler that generated it.
 
 ⚠️ **There are TWO submodules now, pinned to two different releases.**
-`vendor/algol24-library` is at **v0.4.0** where the compiler is at **v0.7.2**,
+`vendor/algol24-library` is at **v0.4.1** where the compiler is at **v0.7.3**,
 and that is not drift: the library is a *user* of the language rather than part
 of it, with its own repository and its own releases. Its `REFERENCE.md` is the
 source of the Library page, on the same terms — the page describes a library
@@ -99,20 +99,46 @@ rebuilding; pointed at the old path it answers **empty**, compares unequal to
 whatever `algc` reports, and rebuilds the compiler on every single run. Slow
 rather than wrong, and silent either way.
 
-⚠️ **THE LIBRARY'S OWN LATEST RELEASE IS NOT ALWAYS THE ONE TO PIN, and
-v0.7.2 is the first bump where they differed.** The library tagged **v0.4.1**
-and both Homebrew formulae ship **v0.4.0** — `spec/spec.sh` holds the compiler,
-the two formulae and `windows.yml` to one library pin and reports it, so read
-that line rather than `git tag` in the library. The hero says *on Homebrew*, so
-it is a claim about what `brew install` delivers today and the pin follows the
-formulae, not the library's newest tag. What made it an easy call here is that
-`REFERENCE.md` is **byte-identical** between the two, so the Library page cannot
-differ either way — check that before deciding, because if the reference moved
-the choice would be between a page describing something installable and a page
-describing the newest code, and the formulae would still win. v0.4.1 is a real
-fix (a sleeping thread mistaken for a deadlock, 8 runs in 200), so somebody
-installing from Homebrew has it ahead of them; that is the library's release
-cadence and not this site's problem to describe.
+⚠️ **THE LIBRARY'S OWN LATEST RELEASE IS NOT ALWAYS THE ONE TO PIN, and v0.7.2
+was the first bump where they differed — for exactly one release.** At v0.7.2
+the library had tagged **v0.4.1** while both Homebrew formulae still shipped
+**v0.4.0**, so the pin was 0.4.0. `spec/spec.sh` holds the compiler, the two
+formulae and `windows.yml` to one library pin and reports it, so read **that**
+line rather than `git tag` in the library. The hero says *on Homebrew*, so it is
+a claim about what `brew install` delivers today and the pin follows the
+formulae, not the library's newest tag. What made it an easy call was that
+`REFERENCE.md` is **byte-identical** between the two, so the Library page could
+not differ either way — check that before deciding, because if the reference
+moved the choice would be between a page describing something installable and a
+page describing the newest code, and the formulae would still win.
+
+⚠️ ⚠️ **AND IT RESOLVED THE WAY THE RULE SAID IT WOULD: THE FORMULAE CAUGHT UP,
+SO THE LATENCY IS ONE RELEASE.** `v0.7.2_1` is a **revision** rather than a
+release — nothing in the core changed, and bumping its version would have
+claimed a change that repository did not make — and it moves all three library
+pins to 0.4.1; `v0.7.3` carries them. Waiting was right and the figure was never
+wrong, which is the argument for pinning to what ships rather than to what
+exists. Note the revision *is* meaningful to Homebrew, which keys a bottle on
+version and revision together.
+
+⚠️ ⚠️ **AND THE LIBRARY PIN IS NOT INDEPENDENTLY SETTABLE — ASKING FOR ONE MOVES
+BOTH SUBMODULES.** The library version this site may claim is a property of the
+*compiler* release, because the hero says *on Homebrew* and the formulae live in
+the compiler repository. Moving `vendor/algol24-library` to v0.4.1 on its own
+would have left the pinned compiler's formulae naming 0.4.0 — and **nothing
+here would have objected**, because `spec/spec.sh` reads its own submodule's
+three files and they agreed with each other; the page would simply have claimed
+an install `brew` does not deliver. So on any request to move the library, find
+the compiler release that carries it and move both:
+
+```sh
+cd vendor/algol24
+for t in $(git tag | tail -4); do
+    printf '%-8s ' "$t"
+    git show $t:packaging/algol24.rb |
+        sed -n 's|.*algol24-library/archive/refs/tags/\(v[0-9.]*\)\.tar\.gz.*|\1|p'
+done
+```
 
 ⚠️ **Read `RELEASES.md` first on a bump.** The compiler repository keeps
 cumulative release notes now — what changed and why, at the level someone
@@ -122,7 +148,7 @@ release actually means for this site. `finished/PLAN-0.2.4.md` there carries
 the root cause of every defect that release closed.
 
 ⚠️ **Pin to a release tag, because a pin can vanish.** The submodules track
-`v0.7.2` and the library's `v0.4.0`. An earlier pin, `01b2778`, was rewritten
+`v0.7.3` and the library's `v0.4.1`. An earlier pin, `01b2778`, was rewritten
 out of the compiler repository's history, and from then on `actions/checkout` failed with
 `upload-pack: not our ref` before a single build step ran — a green local tree
 and a red CI, for a reason that has nothing to do with the site. A tag does not
@@ -318,6 +344,15 @@ Three more things that are only visible by reading several files at once:
     the one field that stayed the same. Check which refusal comes back before
     quoting either, and re-derive the byte count with `cmp -l | wc -l` rather
     than carrying it forward.
+    ⚠️ ⚠️ **AND v0.7.3 MAKES THE OTHER HALF OF THE ARGUMENT IN THE SAME RELEASE,
+    WHICH IS WHY THE PAGE NOW SHOWS BOTH ENDS.** Its image against v0.7.2's is
+    49,899 bytes either way and differs in **exactly one byte** — `17 62 63`,
+    the patch digit, the same offset as five earlier boundaries — and is refused
+    by the same check for the same reason, v0.7.3 having changed the machine and
+    not the emitter. Meanwhile the v0.6.0 image re-derives at **42,395**
+    differing, unchanged, so the page keeps that block and only its quoted
+    release moved. One release, 1 byte and 42,395 bytes, one verdict: the count
+    was never the question.
   - ⚠️ **`--test` IS A SECOND IMAGE.** `--test` changes what gets compiled, so
     `--emit --test` writes its own file; `gen/Main.a24`'s 124 tests run from
     one, and asking either image for the other mode is refused by name.
@@ -435,7 +470,7 @@ drift from the page a reader is looking at.
 ⚠️ **EVERYTHING ELSE ON THE PAGE IS A LITERAL, and this is the whole list.**
 Re-measure every one of them on a bump, each from the harness that owns it:
 
-| figure | at v0.7.2 | from |
+| figure | at v0.7.3 | from |
 | --- | --- | --- |
 | unit tests | 252 | `./test.sh` in the compiler repo |
 | cases in the corpus | 329 | `./conform.sh` — *the language: N passed* |
@@ -444,7 +479,7 @@ Re-measure every one of them on a bump, each from the harness that owns it:
 | image gate | 258 and 71 | `./vm/image.sh` — identical to the compile, refused before emitting |
 | defects swept | 27 | `./defects.sh` — *N reproducing, N fixed, of N checked* |
 | library units | 12 | the Status table in the library's `CLAUDE.md` |
-| library tests | 621 | the Status table's Tests column, summed — **not** `./test.sh`'s lines |
+| library tests | 622 | the Status table's Tests column, summed — **not** `./test.sh`'s lines |
 | reference examples | 127 | the same run's `reference:` line |
 | generator lines | 2,374 | `wc -l gen/*.a24` |
 | Markdown lines read | 34,000 | the three source documents, `wc -l` (34,323) |
@@ -515,6 +550,21 @@ must not read as a claim that the implementation is finished**; the next report
 opens the annex again, which is what the file is for, and the band says so in a
 sentence of its own.
 
+⚠️ ⚠️ **AND THE ANNEX REOPENED INSIDE THE HOUR, WHICH THE PAGE NOW SAYS — WHILE
+THE SWEEP HELD AT 27.** `DEF-42` was filed against the machine's own collector
+while v0.7.2 was still being written up, and v0.7.3 closes it, so the annex is
+empty again and `./defects.sh` reads *0 reproducing, 27 fixed, of 27 checked*
+either side of it. **A defect can therefore come and go without touching any
+figure this site quotes**, which is a third way for a release to be invisible
+here after the corpus and the sweep: `DEF-42` carries **no reproduction in
+`defects/`** at all, the only known one being a perturbation of the library's
+own `threads.a24` — a file the compiler repository will not fork. `spec/spec.sh`
+accepts a *declared* absence and names it in the report, in the shape
+`vm/reference.sh` already uses for an opcode whose shape it cannot compare, and
+an exemption claimed for an entry that *does* have a reproduction fails; both
+directions were seen red. So on a bump read `RELEASES.md` and `spec/DEFECTS.md`
+rather than concluding from three unmoved figures that nothing happened.
+
 ⚠️ **`./fixedpoint.sh`'S QUOTED LINE MOVES WITH THE STATE OF THE SEED, and it
 moved at v0.5.0.** The guarantee band quotes it verbatim and it read *generation
 3 is identical to generation 2* for several releases; at v0.5.0 the same script
@@ -531,10 +581,10 @@ about which generation it ought to name.
 TOLD FOUR RELEASES OF READERS TO COMPUTE IT.** The old instruction was to sum
 `./test.sh`'s per-unit lines — and **each of those lines includes the unit's
 imports**, so the shared units were counted again in every importer. Measured at
-v0.7.2: `graph` reports 435, which is its own 300 plus `math`'s 69, `file`'s 43,
+v0.7.3: `graph` reports 435, which is its own 300 plus `math`'s 69, `file`'s 43,
 `dos`'s 14 and `testing`'s 9; `random` reports 95 for 17 of its own; `sound` 92
-for 14. Summing the twelve unit lines gives **921** where the library holds
-**621** distinct test blocks — 300 of them double-counted. The page said *888
+for 14. Summing the twelve unit lines gives **922** where the library holds
+**622** distinct test blocks — 300 of them double-counted. The page said *888
 tests across them*, which was 300-odd tests that do not exist.
 
 **So the figure is the Status table's Tests column, summed**, and it is
@@ -544,10 +594,10 @@ independently checkable in one line:
 cd vendor/algol24-library
 for f in testing reflect math random graph crt sound file strings time threads dos; do
     grep -c "^test '" $f.a24
-done | paste -sd+ - | bc        # 621
+done | paste -sd+ - | bc        # 622
 ```
 
-The library's own `CLAUDE.md` states 621 and says the same thing about
+The library's own `CLAUDE.md` states 622 and says the same thing about
 `./test.sh`'s lines; this file simply had not read that far. ⚠️ **`harness` and
 `harness-example` are still not units** and are still absent from the Status
 table — they are two of the fourteen lines `./test.sh` prints, which is why the
@@ -556,8 +606,8 @@ library's release notes say *fourteen units* where the table has twelve.
 ⚠️ **THE MACHINE NOW RUNS THE WHOLE CORPUS, and the careful 316-of-318
 sentence is retired rather than updated.** The corpus is `conformance/` (259)
 plus `refusals/` (70) plus `defects/`, and **`defects/` holds no cases any
-more** — v0.7.2 emptied the annex, so what is left there is a README and two
-helper modules. `vm/conform.sh` still walks only the first two directories, and
+more** — v0.7.2 emptied the annex and v0.7.3 empties it again, so what is left
+there is a README and two helper modules. `vm/conform.sh` still walks only the first two directories, and
 that is now all of them: 329 against `conform.sh`'s 329. It reports **324
 identical to the fixture plus 5 against an `--ffi` interpreter**, and the site's
 figure is that sum. ⚠️ **Do not read this as the gate having widened** — the
@@ -725,17 +775,49 @@ it would be a fifth way of running the same 124 tests for about a second —
 worth considering, not yet decided.
 
 **There are three processors now, and the generator agrees with itself under
-all of them.** Measured on this machine at v0.7.2, building all four pages —
+all of them.** Measured on this machine at v0.7.3, building all four pages —
 time, and peak resident memory against the same run under v0.2.5, before text
 became collectable:
 
 | | time | peak RSS | RSS at v0.2.5 |
 | --- | --- | --- | --- |
-| compiled to C | **0.21s** | **43 MB** | 84 MB |
-| bytecode, `algvm gen/Main.a24` | **5.01s** | **65 MB** | 321 MB |
-| bytecode, from an image | **4.78s** | 61 MB | |
-| bytecode, `--algol-loop` | **7.74s** | | |
-| tree-walking, `algc gen/Main.a24` | **57.0s** | **558–621 MB** | 1302 MB |
+| compiled to C | **0.22s** | **43 MB** | 84 MB |
+| bytecode, `algvm gen/Main.a24` | **5.50s** | **28 MB** | 321 MB |
+| bytecode, from an image | **5.04s** | 24 MB | |
+| bytecode, `--algol-loop` | **8.18s** | 28 MB | |
+| tree-walking, `algc gen/Main.a24` | **58.8s** | **598–620 MB** | 1302 MB |
+
+⚠️ ⚠️ **THE MACHINE'S PEAK HALVED AND THE CAUSE IS THE BEST-ISOLATED MOVEMENT
+THIS TABLE HAS EVER CARRIED.** v0.7.3 gave the **C dispatch loop a collection
+safe point**, which it had never had: the loop is written in Algol-24 and the
+emitter puts a safe point at the top of every loop body, but `vm/dispatch.c`
+replaces that body, so the machine collected only where a handler happened to
+contain a loop of its own. `--algol-loop` is what proves it, because that loop
+always had one — all four measured in one sitting:
+
+| | peak RSS | time |
+| --- | --- | --- |
+| v0.7.2, C loop | 63.8–69.9 | 5.25–5.29s |
+| v0.7.2, `--algol-loop` | 28.4–29.1 | 8.08–8.28s |
+| v0.7.3, C loop | 28.0–29.2 | 5.45–5.56s |
+| v0.7.3, `--algol-loop` | 26.5–28.8 | 8.04–8.23s |
+
+So the 65 MB this file carried for releases was **the absence of a safe point**
+and not the machine's working set. It costs **4.5%** of time here, interleaved,
+against the **1.4%** the release measured on `Fib (27)` — and that gap is the
+finding rather than a disagreement: a safe point in a program that barely
+allocates is an increment and a compare, and in one that allocates this hard it
+is the collecting it should have been doing. ⚠️ **Three sittings now, all
+excluding 65** (26.9–29.0, 28.0–29.2, 27.4–29.2), so this is settled rather than
+pending a second band.
+
+⚠️ **AND IT MOVED A FIGURE NOBODY WAS WATCHING: WHAT AN IMAGE SAVES.** This file
+and the page both said an image saves the compile phases *and nothing else*,
+which was true and is not. Interleaved in one sitting, source against image:
+v0.7.2 reads **5.26s against 4.99** — 267ms saved for 254ms of front end — and
+v0.7.3 reads **5.50s against 5.04**, which is **455ms saved for 256ms**. The
+difference is that the compile's garbage now costs something to sweep. Re-derive
+that pair on a bump instead of carrying the phase timings forward as the answer.
 
 ⚠️ **THE RSS CONVENTION IS BYTES ÷ 1048576, and this file did not say so for
 five releases.** `/usr/bin/time -l` reports *maximum resident set size* in
@@ -749,10 +831,15 @@ with the releases, from 27,875 lines of Markdown at v0.2.7 to 28,940 at v0.4.0
 to 30,321 at v0.4.1, which gave every opcode entry a worked example, to 30,339
 at v0.4.2, 30,495 at v0.5.0, 30,689 at v0.5.1, 30,870 at v0.5.2, 30,963 at
 v0.5.3, 31,259 at v0.5.4, 31,480 at v0.5.5, 32,065 at v0.5.7, 32,428 at v0.6.0
-and **34,323** now — v0.7.2 is **+5.8%**, the largest jump since v0.4.1, most
-of it the library reference gaining `threads` and six entries. So the
-interpreted time going 53.4s to 57.0s is +6.7% of time for +5.8% of input and
-is not a finding. Check the input size before chasing a time:
+and **34,323** at v0.7.2 — which was **+5.8%**, the largest jump since v0.4.1,
+most of it the library reference gaining `threads` and six entries. So the
+interpreted time going 53.4s to 57.0s was +6.7% of time for +5.8% of input and
+was not a finding. ⚠️ **v0.7.3 reads 34,323 as well — not one line** — the
+library's `REFERENCE.md` being byte-identical across 0.4.0 and 0.4.1 and the
+specification untouched, so every time in the table above moved on **zero**
+input: 0.21 to 0.22, 5.01 to 5.50, 57.0 to 58.8. Most of that is the session and
+one part of it is real; see the safe-point note under the table for which is
+which. Check the input size before chasing a time:
 v0.4.1 was +4.8% of input for +2.7% of interpreted time and +3.8% of its peak.
 ⚠️ **v0.4.2 added eighteen lines and every time above still moved**, by 3–6%,
 which is the whole argument for the rule below: at +0.06% of input there is
@@ -791,11 +878,16 @@ they first looked stale, with a note to decide on a second sitting:
 | v0.5.7 | **68.4** | **42.7** |
 | v0.6.0 | **70.2** | 41.3 |
 | v0.7.2 | **64.9** then **64.6** | 42.4 |
+| v0.7.3 | **28.2**, **28.6**, **28.5** | 43.0 then 44.8 |
 
 **The compiled one ROSE and moved to 43 at v0.5.7** — six sittings in one
 direction with the last two bands excluding 38 entirely. It read 41.3 at
 v0.6.0 and 42.4 at v0.7.2, both inside the band (41.3–43.5 this sitting), so 43
 stays — two releases of holding still is what the figure is supposed to do.
+⚠️ **At v0.7.3 it is under suspicion again and 43 still stays**: one sitting read
+41.3–44.3 (mean 43.0) and a second 43.5–46.7 (mean 44.8), so **one** band
+excludes 43 and one does not. That is one sitting short of a finding by the rule
+below, which is exactly the case it exists for. Decide it on the next bump.
 ⚠️ ⚠️ **AND THE MACHINE'S CAME BACK DOWN, to 65, which is the first time this
 rule has moved a figure DOWNWARD.** Two sittings in one bump, deliberately
 separated by the tree-walker's runs: 62.6–68.1 (mean 64.9) then 62.5–68.8 (mean
@@ -845,10 +937,15 @@ clusters — while v0.5.5 was tight again at 562.4–564.3 and v0.5.7 tight at 5
 v0.6.0 read four inside 584.8–586.7 and **one at 391.4**, the low-outlier shape
 v0.5.4 had. v0.7.2 read four inside 617.6–620.5 and **one at 558.5** — the same
 low-outlier shape a third time, and the outlier is 167 MB higher than v0.6.0's.
-Nine sittings, four distributions, and the upper cluster has crept upward every
-time (547, 552, 558, 563, 577, 586, 620) where the outliers have not — so the
-TOP of the range is a trend and the bottom is noise, which is why the table
-carries both ends rather than a centre. So a tight band is not evidence
+v0.7.3 read 597.6, 608.3, 618.9, 619.3, 620.2 — **no outlier at all and a
+fifth shape**, a spread filling the whole band the previous sitting had split.
+Ten sittings, five distributions, and the top of the range has held (547, 552,
+558, 563, 577, 586, 620, 620) where the outliers have not — so the TOP of the
+range is a trend and the bottom is noise, which is why the table carries both
+ends rather than a centre. ⚠️ **This is the first sitting whose spread is not
+the previous one's shape minus noise, and the input did not move by one line**,
+which should retire any remaining temptation to read the distribution as
+anything about the program. So a tight band is not evidence
 the figure is reproducible, a wide one is not evidence of a change, and the
 shape is not even the same kind of thing twice; take five runs every time and
 quote what they say.
@@ -866,10 +963,13 @@ the ~13% claimed) and buys the memory column above: a String used to come from
 an arena that never freed, so every `Str` and every `+` was permanent.
 
 `--algol-loop` turns off the hand-written C dispatch loop v0.2.5 introduced, so
-the pair above measures it: **1.62×** here, against the 1.51× that release
-claims. Worth keeping as an independent check of someone else's headline figure
-— and note it moved with v0.2.6, the loop being where the new write barrier
-falls.
+the pair above measures it: **1.49×** here at v0.7.3, against the 1.51× that
+release claims. Worth keeping as an independent check of someone else's headline
+figure — and note it moves whenever the C loop gains work: it read 1.62× at
+v0.7.2 and fell to 1.49 because v0.7.3 put a safe point in the C loop and none
+in the Algol-24 one, which already had it. ⚠️ **So a FALLING ratio here is the C
+loop getting slower, not the interpreter getting quicker**, and the same was
+true at v0.2.6 where the new write barrier fell in the loop.
 
 Byte-identical output from the compiled back end and the machine, and the tests
 pass under `algvm --test` as well. Worth re-running on a pin bump, because this
@@ -919,7 +1019,7 @@ paste <(grep -o 'class="band tint"\|class="band"' templates/index.html) \
 
 There are **thirteen** bands, in this order, starting tinted and alternating:
 Install, The platforms, The build, The language, The capability, The extension,
-The reflection, **The coroutines**, The machine, The library, The guarantee,
+The reflection, **The concurrency**, The machine, The library, The guarantee,
 The name, Provenance. ⚠️ **v0.7.2's band went in at position 8 and flipped all
 five below it** — machine, library, guarantee, name, provenance — which is the
 third time a band has been inserted above the bottom of the page. Paste the two
@@ -928,7 +1028,9 @@ tint.
 
 ⚠️ **The nav holds six links and only two of them are bands** — Install and
 Tour. So the reflection band, the platforms band and now **the coroutines band**
-are reachable by anchor (`/#reflection`, `/#platforms`, `/#coroutines`) and from
+are reachable by anchor (`/#reflection`, `/#platforms`, `/#coroutines` — the id stayed when
+the eyebrow became *The concurrency* at v0.7.3, as it has for four other bands)
+and from
 the prose around them, but not from the bar; the reflection band took a direct
 question to find.
 
@@ -1229,10 +1331,12 @@ Beyond the language reference, what bites when writing the generator:
     them. And Windows commits a coroutine's stack where POSIX leaves it lazy,
     so how many may be held is bounded there and not here.
   - **Measured here, not quoted**: a one-line program **36.0 MB at v0.6.0
-    against 3.5 at v0.7.2**; ten thousand suspended coroutines **350 MB**
-    (upstream reads 339 on its own machine); and the new `for … in` cursor at
-    four million passes over a List, **4.24s against 3.70s** interleaved, which
-    is 1.14× against the 1.15× upstream claims.
+    against 3.5 at v0.7.3**; ten thousand suspended coroutines **344 MB** at
+    v0.7.3 and 350 at v0.7.2 (upstream reads 339 on its own machine); and the new
+    `for … in` cursor at four million passes over a List, **4.44s against 3.90s**
+    interleaved, which is 1.14× against the 1.15× upstream claims. ⚠️ **Every one
+    of these wants re-deriving rather than carrying forward**, the 10k figure
+    having moved 6 MB on a release that touched neither coroutines nor the loop.
 - ⚠️ **v0.6.1 LOCATED THE RESOLVER, AND THE REASON NOTHING CAUGHT IT IS THE
   BEST FINDING OF THESE FOUR RELEASES.** A resolution error printed its message
   alone for every refusal since the pass was written, where a parse error
@@ -1268,6 +1372,99 @@ Beyond the language reference, what bites when writing the generator:
   above its own declaration, a class declared in a body not being the local it
   is, and a boxed local never being reclaimed. Nothing in `gen/` is exposed to
   any of them.
+- ⚠️ **v0.7.3 IS ONE FIX AND IT IS THE BEST ARGUMENT IN THESE FIVE RELEASES FOR
+  COMPARING TWO IMPLEMENTATIONS OF ONE THING.** `DEF-42`: the **C dispatch loop
+  had no collection safe point at all**. The machine's loop is a loop in compiled
+  Algol-24 and the emitter puts a safe point at the top of its body, but
+  `vm/dispatch.c` replaces that body — so collections fired only where a
+  handler happened to contain a loop of its own, which is nowhere near the
+  top-of-instruction boundary `Vm.a24` documents as the one place every live
+  guest value is reachable. The symptom was a guest `List` reading **empty**
+  while a program still held it, which is what stopped the library's scheduler.
+  Nothing in `gen/` was exposed, and the three-processor comparison cannot reach
+  this class either: it is one processor disagreeing with *itself* under a
+  switch.
+  - ⚠️ **WHAT FOUND IT WAS A QUESTION AND NOT AN INSTRUMENT**, which is the part
+    to carry forward. It moved under observation — an `fprintf` in the release
+    path changed which test failed — and resisted reduction, since cutting
+    anything out changed the allocation schedule and the schedule was the
+    trigger. `--collect 0` changed nothing, because the machine's own interval
+    lives in the Algol-24 body the C loop replaces, while `ALG_COLLECT_EVERY`
+    did control it, those being the emitted safe points inside handlers. The
+    question that settled it in one line was **which of the two dispatch loops
+    fails?** — `--algol-loop` passed and the C loop did not.
+  - ⚠️ **`vm/dispatch.sh` now fails if the generated loop has no safe point**,
+    seen red by removing it from the generator. That catches the regression and
+    not the class: `vm/conform.sh` runs the corpus under the C loop alone, so
+    the only thing that has ever compared the two loops is this defect. **Run
+    `--algol-loop` over the generator on a bump** — it is thirty seconds and it
+    is the only comparison of the two there is here.
+  - Measured here rather than quoted: the safe point costs **4.5%** of time on
+    this generator against the 1.4% the release measured on `Fib (27)`, and
+    takes the machine's peak from 66 MB to 28. See the speed table.
+- ⚠️ **VIRTUAL THREADS ARE LEVEL 2 AND THEY ARE BUILT — the site under-reported
+  this for a release and the user is who caught it.** `algol24-library`'s
+  `threads` shipped in the library's 0.4.0, pinned alongside v0.7.2, and the
+  coroutines band still read *this is level 1 of three* with the scheduler
+  described as a thing the library would have. It had it. ⚠️ **So on a bump,
+  read the LIBRARY's release notes too** — a level of the language's own
+  roadmap can land in the library, where nothing in this repository's figures
+  moves to announce it: the only trace here was the `threads` tile and six
+  reference entries.
+  - The surface is Free Pascal's `TThread` named as this language names things:
+    a `Thread` to subclass with `Execute`, plus `Start`, `Finished`,
+    `Terminate`/`Terminated`, `WaitFor`, `Synchronize` and `Queue`; and
+    `Spawn`, `Sleep`, `RunThreads`, `CriticalSection` and a manual-reset `Gate`
+    around it. **1,926 lines of Algol-24 reaching one foreign function** — a
+    nap, the only thing on the surface the language cannot express.
+  - ⚠️ **Nothing runs at `Start` or `Spawn`.** There is no thread of the
+    operating system's, so a started thread sits in a queue until something
+    turns the carrier. `RunThreads (Deadline)` is the carrier and `Deadline` is
+    an **absolute `clock ()` value**, not a duration — a deadline already past
+    gives each runnable thread exactly one turn, which is the form to use in a
+    test. Verified here: three `Spawn`ed bodies writing a mark and sleeping zero
+    print `abcabcabc`, and a `Sleep` three frames deep gives way the same way.
+  - ⚠️ **`Terminate` is a request and not a kill**, and the way out is the
+    interesting part: a body that never polls `Terminated` gets one more turn
+    from `WaitFor` and is then **closed**, so every `finally` between its
+    `Yield` and its body runs and a `CriticalSection` it holds is released.
+    Verified both shapes. That makes the unit a worked example of v0.6.0 and
+    v0.7.0 composing, which is what the page now shows. **Do the tidying without
+    waiting after noticing `Terminated`** — a cleanup that gives way is a
+    cleanup that gets cut off.
+  - ⚠️ **A thread's failure surfaces ONLY at `WaitFor`.** One thread raising must
+    not stop the others, so the value is recorded on the thread (`Failed`,
+    `Failure`) rather than allowed to escape `RunThreads`, and `WaitFor` re-raises
+    it unwrapped. Verified: one thread raises, the other finishes, and the raise
+    arrives at `WaitFor`.
+  - ⚠️ **A bare `Yield ()` inside a coroutine a `for … in` walks is an iteration
+    of that loop**, carrying `nil`. So a thread body is not a generator and must
+    not be walked as one. And `graph.Delay` and `crt.Delay` still block in C
+    where a scheduler cannot see them — `Sleep` is the one to reach for inside
+    a thread.
+  - ⚠️ **Running the library's own suite needs the machine and the local shims.**
+    The vendored `algc` has no FFI, so `threads` cannot run under it at all:
+    `PATH=.../vendor/algol24/vm:$PATH ALGOL24_PROCESSOR=algvm ./test.sh` after
+    the library's own `./build.sh`, or its H-5 stamp guard refuses the run.
+  - ⚠️ ⚠️ **AND THE BEST FACT ON THE WHOLE PAGE CAME OUT OF CHECKING A CLAIM THAT
+    WAS ALREADY TRUE.** The page said *green on all three now* at v0.7.2 and the
+    library's own `CLAUDE.md` said `threads` **is still not claimed on three
+    processors**, so one of them had to be re-measured. Both were right. Measured
+    here, ten runs each:
+
+    | | on the v0.7.2 machine | on the v0.7.3 machine |
+    | --- | --- | --- |
+    | library 0.4.0's `threads.a24`, 33 tests | **10 of 10** | — |
+    | library 0.4.1's `threads.a24`, 34 tests | **0 of 10** | **10 of 10** |
+
+    One test more and nothing else turns the suite from always green to always
+    red, and **neither file is wrong**: `DEF-42` meant the machine's collector
+    could take a list the unit still held, and which of them it took came down to
+    where the allocations fell. So the v0.7.2 claim was green **by luck** and
+    nothing anywhere would have said so. ⚠️ **A passing suite is evidence about a
+    schedule as much as about a program**, which is the one lesson here worth
+    more than the release it came from — and the reason to re-measure a claim
+    that two sources agree on only if you have not read both.
 - ⚠️ **`finally` IS A KEYWORD AS OF v0.6.0, which is why the minor moved** —
   `[STM-025]`, and the first keyword taken since the bitwise operators.
   `LEX-010` is 45 words now. A `try` may carry one with or without handlers,

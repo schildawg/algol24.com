@@ -892,10 +892,37 @@ tint.
 Tour. So the reflection band, the platforms band and now **the coroutines band**
 are reachable by anchor (`/#reflection`, `/#platforms`, `/#coroutines`) and from
 the prose around them, but not from the bar; the reflection band took a direct
-question to find. Adding a link is two lines in `templates/masthead.html`, and
-the bar is already tight at phone width. ⚠️ **Three unlinked bands is worse than
-two, and the newest is the release headline** — this is offered on every bump
-and has never been authorized, so offer it again rather than doing it.
+question to find.
+
+⚠️ ⚠️ **ADDING THEM IS NOT "TWO LINES IN `templates/masthead.html`", WHICH IS
+WHAT THIS FILE SAID UNTIL IT WAS MEASURED.** `header.bar` is capped at **74ch**
+so the wordmark aligns with `.wrap`'s content column, which leaves **491px**
+between the wordmark and the theme toggle — and only **371px** at the 620px
+breakpoint where the nav appears at all. The six links use **361px** at 14px
+with an 18px gap. Measured against SF Pro at the real 17px body size:
+
+| | nav width | against the 491px |
+| --- | --- | --- |
+| the six, as they are | 361px | 130px spare |
+| plus one | 441px | 50px spare |
+| plus two | 516px | over by 25px |
+| plus three | 602px | **over by 111px** |
+| all nine at 12px, 10px gap | 483px | 8px spare |
+
+**So one more link fits and three do not, at any size that is not cramped.** The
+only size that clears it is 12px with a 10px gap, by 8px — thinner than the
+difference between font stacks, so it would overflow on a host without SF Pro.
+Making room needs one of three things, each a design change rather than a
+two-line one: widen the bar above a breakpoint and lose the alignment with the
+content column; let the nav wrap, about 19px taller on all four pages; or add
+fewer links. ⚠️ **Offered on 2026-12-13, authorized, and then DECLINED once
+the cost was measured** — *leave it the way it was for now*. Do not re-offer it
+as a cheap change, and do not raise it again without one of those three remedies
+attached and priced.
+
+⚠️ **And the premise is weaker than it reads**: Machine, Library, Guarantee,
+Name and Provenance are not in the bar either, so the bar was never a table of
+contents and three unlinked bands is not a gap in one.
 
 ⚠️ **`extension` is not a keyword, and the home page's code block leaves it
 uncolored on purpose.** `Scanner.a24` says so in as many words: `unit`, `test`,

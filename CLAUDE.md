@@ -626,6 +626,44 @@ is on `build_type: workflow`, so the domain is held in the repository's Pages
 settings and **there is no `CNAME` file in the repo** — `static/` is empty, and
 adding one is not a step anybody needs to take.
 
+⚠️ ⚠️ **A FAILED PAGES DEPLOYMENT CANNOT BE RETRIED ON THE SAME COMMIT, AND
+BOTH OBVIOUS RETRIES REUSE IT.** `actions/deploy-pages` sends
+`pages_build_version` = the commit SHA, and the deployment id it gets back **is**
+that SHA — so once Pages has failed a deployment for a commit, every later
+attempt for that commit is the same record. Measured on 2026-12-13 at v0.7.2,
+on `1869568`:
+
+| attempt | build | deploy |
+| --- | --- | --- |
+| original push | green, 17m19s | `deployment_queued` ~50s, then *Deployment failed, try again later.* |
+| `gh run rerun --failed` | reused | **rejected in 15s** |
+| `gh workflow run` (fresh build, new artifact id) | green, 13m58s | **rejected in 15s** |
+
+So neither re-running the deploy job nor dispatching a whole fresh build gets
+past it — the second and third attempts did not even reach the queue. The
+previous commit had deployed cleanly seventeen minutes earlier, `gh api
+repos/…/pages` read healthy (`build_type: workflow`, certificate approved), and
+githubstatus reported **Pages operational** with no Pages incident, so this is
+not the artifact, the content, the size or an outage. **The way out is a NEW
+COMMIT**, which is the one thing that changes `pages_build_version`.
+
+⚠️ **So do not burn three runs at ~15 minutes each the way this did.** Read the
+deploy job's log for *Created deployment for ‹sha…* and if a second attempt on
+that sha is rejected inside about fifteen seconds, stop retrying and push
+something. ⚠️ **And check which JOB failed before diagnosing anything**: `build`
+carries every gate this project cares about, and a red `deploy` under a green
+`build` means the site that was tested is fine and only publishing is stuck —
+the live page keeps serving the previous commit meanwhile.
+
+⚠️ **A PENDING RUN BEING CANCELLED IS CORRECT AND IS NOT THIS.**
+`concurrency: group: pages` with `cancel-in-progress: false` protects a run
+**in flight**; only one run may sit **pending** in a group, so a newer push
+displaces the earlier pending one and it is reported `cancelled`. Three pushes
+inside ten minutes is what produces that, and `deploy.yml`'s comment
+— *never cancel one in flight* — is accurate as written. Prefer one commit per
+change reaching the page: a follow-up push costs a full rebuild and can
+displace the run before it.
+
 ## Speed, and where it actually goes
 
 ⚠️ **A character index into a string holding any non-ASCII character walks from

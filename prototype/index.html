@@ -1314,6 +1314,15 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.78s</
         <div class="fact"><b>621</b><span>tests across them</span></div>
         <div class="fact"><b>127</b><span>reference examples, run not quoted</span></div>
       </div>
+      <p><strong>That middle figure is the number of test blocks the twelve units
+         declare, and this page said 888 for four releases because it was summing the
+         wrong thing.</strong> <code>./test.sh</code> prints a line per unit covering
+         everything that unit <em>imports</em>, so <code>graph</code>'s line carries
+         <code>math</code>, <code>file</code>, <code>dos</code> and
+         <code>testing</code> all over again. Adding those lines up today gives 921 and
+         counts about three hundred tests twice. The library's own notes had the
+         distinct figure all along; nothing here had read that far, and no check
+         compares a number in prose against the thing it describes.</p>
       <p>The examples are the part worth singling out. Every one in the library's
          reference is <em>run</em> and its output compared against what the entry claims,
          so an example that stops being true fails a build rather than misleading a

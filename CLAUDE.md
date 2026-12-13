@@ -86,7 +86,7 @@ text for the Reference and Opcodes pages. One pinned commit, so the
 documentation on the site cannot drift from the compiler that generated it.
 
 ⚠️ **There are TWO submodules now, pinned to two different releases.**
-`vendor/algol24-library` is at **v0.3.1** where the compiler is at **v0.6.0**,
+`vendor/algol24-library` is at **v0.4.0** where the compiler is at **v0.7.2**,
 and that is not drift: the library is a *user* of the language rather than part
 of it, with its own repository and its own releases. Its `REFERENCE.md` is the
 source of the Library page, on the same terms — the page describes a library
@@ -99,6 +99,21 @@ rebuilding; pointed at the old path it answers **empty**, compares unequal to
 whatever `algc` reports, and rebuilds the compiler on every single run. Slow
 rather than wrong, and silent either way.
 
+⚠️ **THE LIBRARY'S OWN LATEST RELEASE IS NOT ALWAYS THE ONE TO PIN, and
+v0.7.2 is the first bump where they differed.** The library tagged **v0.4.1**
+and both Homebrew formulae ship **v0.4.0** — `spec/spec.sh` holds the compiler,
+the two formulae and `windows.yml` to one library pin and reports it, so read
+that line rather than `git tag` in the library. The hero says *on Homebrew*, so
+it is a claim about what `brew install` delivers today and the pin follows the
+formulae, not the library's newest tag. What made it an easy call here is that
+`REFERENCE.md` is **byte-identical** between the two, so the Library page cannot
+differ either way — check that before deciding, because if the reference moved
+the choice would be between a page describing something installable and a page
+describing the newest code, and the formulae would still win. v0.4.1 is a real
+fix (a sleeping thread mistaken for a deadlock, 8 runs in 200), so somebody
+installing from Homebrew has it ahead of them; that is the library's release
+cadence and not this site's problem to describe.
+
 ⚠️ **Read `RELEASES.md` first on a bump.** The compiler repository keeps
 cumulative release notes now — what changed and why, at the level someone
 deciding whether to upgrade needs. It quotes **no counts on purpose**, so the
@@ -107,7 +122,7 @@ release actually means for this site. `finished/PLAN-0.2.4.md` there carries
 the root cause of every defect that release closed.
 
 ⚠️ **Pin to a release tag, because a pin can vanish.** The submodules track
-`v0.6.0` and the library's `v0.3.1`. An earlier pin, `01b2778`, was rewritten
+`v0.7.2` and the library's `v0.4.0`. An earlier pin, `01b2778`, was rewritten
 out of the compiler repository's history, and from then on `actions/checkout` failed with
 `upload-pack: not our ref` before a single build step ran — a green local tree
 and a red CI, for a reason that has nothing to do with the site. A tag does not
@@ -118,6 +133,31 @@ compiler repository was restructured: `build.sh` and `algc` now live under
 `bootstrap/`, and `ALGOL-24.md` moved to `spec/`. `build.sh` and `deploy.yml`
 each invoke `vendor/algol24/bootstrap/build.sh` and
 `vendor/algol24/bootstrap/algc`, so any future bump has to carry both.
+
+⚠️ ⚠️ **AND NOTHING GUARDS A STALE `algvm`, WHICH IS THE SAME TRAP WITH NO
+FENCE AROUND IT.** `build.sh` rebuilds `bootstrap/algc` when it disagrees with
+the pin; `vm/algvm` is a build product of the submodule too, it is **not**
+rebuilt by anything, and every VM harness runs whatever binary is sitting there.
+At v0.7.2 that was still the **v0.6.0** machine from the previous bump, and
+`./defects.sh` duly reported *4 reproducing, 23 fixed, of 27 checked* and **Not
+green yet** — four defects the release had closed, "reproducing" against a
+machine from two minors earlier. That is a figure the guarantee band quotes
+verbatim, so it was one copy-paste from the page. **Build `vm/algvm` immediately
+after moving the pin and check `--version` on both binaries before running any
+harness:**
+
+```sh
+vendor/algol24/bootstrap/algc --version    # must match the pinned Release.a24
+vendor/algol24/vm/algvm --version          # nothing checks this one for you
+```
+
+⚠️ **AND `./build/generate` IS A THIRD STALE BINARY, one layer closer in.** It
+is the compiled generator, written by `build.sh` and *not* rebuilt by running it
+— so editing `gen/*.a24` and then hand-running `./build/generate` for the
+three-processor baseline compares a **stale compiled** generator against a fresh
+interpreted one. It cost a round here: the baseline said `library v0.4.1` and
+both other processors said `v0.4.0`, which reads exactly like a processor
+disagreeing. Run `./build.sh` first, then `./build/generate` for the bare tree.
 
 ⚠️ **A stale `algc` in the submodule hides a bad pin, and `build.sh` now checks
 for it.** The submodule moves; the binary inside it does not, so bumping the pin
@@ -263,11 +303,21 @@ Three more things that are only visible by reading several files at once:
     `17 63 64`, `17 64 65`. v0.5.7 changed the FORMAT, so a v0.5.5 image
     answered *This image is format 1 and this algvm reads format 2.  Re-emit
     it.* and the comparison was 34,381 bytes against **49,984** with **29,895**
-    differing. ⚠️ **v0.6.0 is back on the RELEASE check**: the format held at 2,
-    both images are 49,984 bytes, and **two** differ — `15 65 66` and
-    `17 67 60`, the minor and patch digits, this release having added no
-    opcode. So the quoted message is the release one again. Check which comes
-    back before quoting either: the format moves rarely and without warning.
+    differing. v0.6.0 went back on the RELEASE check: the format held at 2,
+    both images 49,984 bytes, and **two** differed — the minor and patch
+    digits, that release having added no opcode.
+    ⚠️ ⚠️ **AND v0.7.2 IS THE BOUNDARY THAT FINALLY MAKES THE PAGE'S ARGUMENT,
+    because the bytes moved WHOLESALE while the format did not move at all.**
+    49,984 bytes against **49,899** and **42,395 of them differ**, from the same
+    `gen/` source and the same four documents, with the format version still 2.
+    Two opcodes were appended (`OP_MORE`, `OP_ELEMENT`, so 80 to 82) and nothing
+    was renumbered — what moved every byte is that `for … in` stopped asking a
+    sequence for its `Length`, which changed one construct's length and shifted
+    every offset, jump distance and line-table entry after it. So this is the
+    worked example of why the check cannot be on the bytes: a format check reads
+    the one field that stayed the same. Check which refusal comes back before
+    quoting either, and re-derive the byte count with `cmp -l | wc -l` rather
+    than carrying it forward.
   - ⚠️ **`--test` IS A SECOND IMAGE.** `--test` changes what gets compiled, so
     `--emit --test` writes its own file; `gen/Main.a24`'s 124 tests run from
     one, and asking either image for the other mode is refused by name.
@@ -370,7 +420,9 @@ wrong.** `RuleCount` in `Main.a24` counts `**[XXX-000]**` openers in the spec �
 but **000 is reserved in every namespace** for the format illustration in §1.3
 and is never a real rule, so the count was one too high from the start. Nothing
 disagreed until v0.1.3 shipped `spec/spec.sh`, which excludes it and is the
-authority. The two now agree at **306** — v0.6.0 added `[STM-025]` for
+authority. The two now agree at **310** — v0.7.0 added `[RT-037]`–`[RT-039]`
+for the coroutine built-ins and `[TYP-018]` for the lazy walk, and v0.6.0 added
+`[STM-025]` for
 `finally` and `[STM-026]` for where a raise reaches, and the page picked both
 up with no edit, which is the whole point of deriving it. ⚠️ **A FEATURE
 RELEASE IS WHERE A DERIVED FIGURE EARNS ITS KEEP** — the prototype's literal
@@ -383,19 +435,19 @@ drift from the page a reader is looking at.
 ⚠️ **EVERYTHING ELSE ON THE PAGE IS A LITERAL, and this is the whole list.**
 Re-measure every one of them on a bump, each from the harness that owns it:
 
-| figure | at v0.6.0 | from |
+| figure | at v0.7.2 | from |
 | --- | --- | --- |
 | unit tests | 252 | `./test.sh` in the compiler repo |
-| cases in the corpus | 318 | `./conform.sh` — *the language: N passed* |
+| cases in the corpus | 329 | `./conform.sh` — *the language: N passed* |
 | machine's own tests | 149 | `./test.sh vm/Vm.a24` (140) **plus `Image.a24`'s own 9** |
-| cases on the machine | 316 | `./vm/conform.sh` — identical **plus** FFI-interpreter |
-| image gate | 250 and 66 | `./vm/image.sh` — identical to the compile, refused before emitting |
-| defects swept | 23 | `./defects.sh` — *N reproducing, N fixed, of N checked* |
-| library units | 11 | the Status table in the library's `CLAUDE.md` |
-| library tests | 888 | `./test.sh` there, the 11 unit lines summed |
-| reference examples | 121 | the same run's `reference:` line |
+| cases on the machine | 329 | `./vm/conform.sh` — identical **plus** FFI-interpreter |
+| image gate | 258 and 71 | `./vm/image.sh` — identical to the compile, refused before emitting |
+| defects swept | 27 | `./defects.sh` — *N reproducing, N fixed, of N checked* |
+| library units | 12 | the Status table in the library's `CLAUDE.md` |
+| library tests | 621 | the Status table's Tests column, summed — **not** `./test.sh`'s lines |
+| reference examples | 127 | the same run's `reference:` line |
 | generator lines | 2,374 | `wc -l gen/*.a24` |
-| Markdown lines read | 30,000 | the three source documents, `wc -l` |
+| Markdown lines read | 34,000 | the three source documents, `wc -l` (34,323) |
 | the three timings and two RSS figures | see the table below | one sitting, never mixed |
 
 ⚠️ **THE MACHINE'S TEST COUNT IS NOW A SUM TOO, and the old root cannot see the
@@ -454,6 +506,15 @@ band's *grown by six* became *seven*. Re-read the sweep's own listing on a
 bump rather than only its summary line: the figure moving tells you a report
 was added, not which.
 
+⚠️ **AT v0.7.2 IT READS 27 AND PRINTS A LINE IT HAS NEVER PRINTED: *Green:
+every reported defect is fixed.*** The four that arrived since came from the
+library (L-9 through L-12) and all four are closed, which is what v0.7.2 means
+by *the defects annex is empty* — `spec/DEFECTS.md` held four and holds none.
+The band quotes both lines now. ⚠️ **The green line is about today and the page
+must not read as a claim that the implementation is finished**; the next report
+opens the annex again, which is what the file is for, and the band says so in a
+sentence of its own.
+
 ⚠️ **`./fixedpoint.sh`'S QUOTED LINE MOVES WITH THE STATE OF THE SEED, and it
 moved at v0.5.0.** The guarantee band quotes it verbatim and it read *generation
 3 is identical to generation 2* for several releases; at v0.5.0 the same script
@@ -466,18 +527,43 @@ match) and the `<pre>` must carry whatever the script printed this sitting.
 Neither number is more correct; re-run it on every bump rather than reasoning
 about which generation it ought to name.
 
-⚠️ **The library's 888 is a SUM and the harness does not print it.**
-`./test.sh` prints a line per file, including `harness` (0) and
-`harness-example` (78) — which are **not units** and are not in the Status
-table. Sum the eleven that are, or the figure comes out 958.
+⚠️ ⚠️ **THE LIBRARY'S 888 WAS NOT A COUNT OF TESTS AT ALL, AND THIS FILE
+TOLD FOUR RELEASES OF READERS TO COMPUTE IT.** The old instruction was to sum
+`./test.sh`'s per-unit lines — and **each of those lines includes the unit's
+imports**, so the shared units were counted again in every importer. Measured at
+v0.7.2: `graph` reports 435, which is its own 300 plus `math`'s 69, `file`'s 43,
+`dos`'s 14 and `testing`'s 9; `random` reports 95 for 17 of its own; `sound` 92
+for 14. Summing the twelve unit lines gives **921** where the library holds
+**621** distinct test blocks — 300 of them double-counted. The page said *888
+tests across them*, which was 300-odd tests that do not exist.
 
-⚠️ **The machine runs 316 of the 318, and the page says so precisely.** The
-corpus is `conformance/` (247) plus `refusals/` (69) plus `defects/` (2);
-`vm/conform.sh` walks the first two and not the third, so *every case under all
-three processors* was an over-claim. 316 is the machine's own figure, from its
-own harness, and both numbers move on a bump — it reports **311 identical to
-the fixture plus 5 against an `--ffi` interpreter**, and the site's figure is
-that sum. ⚠️ **The total held at 286 across v0.4.1 by coincidence**: one
+**So the figure is the Status table's Tests column, summed**, and it is
+independently checkable in one line:
+
+```sh
+cd vendor/algol24-library
+for f in testing reflect math random graph crt sound file strings time threads dos; do
+    grep -c "^test '" $f.a24
+done | paste -sd+ - | bc        # 621
+```
+
+The library's own `CLAUDE.md` states 621 and says the same thing about
+`./test.sh`'s lines; this file simply had not read that far. ⚠️ **`harness` and
+`harness-example` are still not units** and are still absent from the Status
+table — they are two of the fourteen lines `./test.sh` prints, which is why the
+library's release notes say *fourteen units* where the table has twelve.
+
+⚠️ **THE MACHINE NOW RUNS THE WHOLE CORPUS, and the careful 316-of-318
+sentence is retired rather than updated.** The corpus is `conformance/` (259)
+plus `refusals/` (70) plus `defects/`, and **`defects/` holds no cases any
+more** — v0.7.2 emptied the annex, so what is left there is a README and two
+helper modules. `vm/conform.sh` still walks only the first two directories, and
+that is now all of them: 329 against `conform.sh`'s 329. It reports **324
+identical to the fixture plus 5 against an `--ffi` interpreter**, and the site's
+figure is that sum. ⚠️ **Do not read this as the gate having widened** — the
+directory it skips went empty, so the *next* checked-in defect reproduction
+makes the two figures differ again and the page's claim has to narrow back.
+Count all three directories on every bump. ⚠️ **The total held at 286 across v0.4.1 by coincidence**: one
 `defects/` case was promoted to `conformance/0225`, so both directories moved
 and neither sum did. Read all three counts, never the total alone.
 
@@ -601,17 +687,17 @@ it would be a fifth way of running the same 124 tests for about a second —
 worth considering, not yet decided.
 
 **There are three processors now, and the generator agrees with itself under
-all of them.** Measured on this machine at v0.6.0, building all four pages —
+all of them.** Measured on this machine at v0.7.2, building all four pages —
 time, and peak resident memory against the same run under v0.2.5, before text
 became collectable:
 
 | | time | peak RSS | RSS at v0.2.5 |
 | --- | --- | --- | --- |
 | compiled to C | **0.21s** | **43 MB** | 84 MB |
-| bytecode, `algvm gen/Main.a24` | **4.78s** | **70 MB** | 321 MB |
-| bytecode, from an image | **4.47s** | 64 MB | |
-| bytecode, `--algol-loop` | **7.76s** | | |
-| tree-walking, `algc gen/Main.a24` | **53.4s** | **391–587 MB** | 1302 MB |
+| bytecode, `algvm gen/Main.a24` | **5.01s** | **65 MB** | 321 MB |
+| bytecode, from an image | **4.78s** | 61 MB | |
+| bytecode, `--algol-loop` | **7.74s** | | |
+| tree-walking, `algc gen/Main.a24` | **57.0s** | **558–621 MB** | 1302 MB |
 
 ⚠️ **THE RSS CONVENTION IS BYTES ÷ 1048576, and this file did not say so for
 five releases.** `/usr/bin/time -l` reports *maximum resident set size* in
@@ -624,8 +710,11 @@ table. Divide by 1048576.
 with the releases, from 27,875 lines of Markdown at v0.2.7 to 28,940 at v0.4.0
 to 30,321 at v0.4.1, which gave every opcode entry a worked example, to 30,339
 at v0.4.2, 30,495 at v0.5.0, 30,689 at v0.5.1, 30,870 at v0.5.2, 30,963 at
-v0.5.3, 31,259 at v0.5.4, 31,480 at v0.5.5, 32,065 at v0.5.7 and **32,428**
-now. Check the input size before chasing a time:
+v0.5.3, 31,259 at v0.5.4, 31,480 at v0.5.5, 32,065 at v0.5.7, 32,428 at v0.6.0
+and **34,323** now — v0.7.2 is **+5.8%**, the largest jump since v0.4.1, most
+of it the library reference gaining `threads` and six entries. So the
+interpreted time going 53.4s to 57.0s is +6.7% of time for +5.8% of input and
+is not a finding. Check the input size before chasing a time:
 v0.4.1 was +4.8% of input for +2.7% of interpreted time and +3.8% of its peak.
 ⚠️ **v0.4.2 added eighteen lines and every time above still moved**, by 3–6%,
 which is the whole argument for the rule below: at +0.06% of input there is
@@ -663,10 +752,24 @@ they first looked stale, with a note to decide on a second sitting:
 | v0.5.5 | 64.3 | 39.9 |
 | v0.5.7 | **68.4** | **42.7** |
 | v0.6.0 | **70.2** | 41.3 |
+| v0.7.2 | **64.9** then **64.6** | 42.4 |
 
 **The compiled one ROSE and moved to 43 at v0.5.7** — six sittings in one
 direction with the last two bands excluding 38 entirely. It read 41.3 at
-v0.6.0, a megabyte under the quoted figure and inside the band, so 43 stays.
+v0.6.0 and 42.4 at v0.7.2, both inside the band (41.3–43.5 this sitting), so 43
+stays — two releases of holding still is what the figure is supposed to do.
+⚠️ ⚠️ **AND THE MACHINE'S CAME BACK DOWN, to 65, which is the first time this
+rule has moved a figure DOWNWARD.** Two sittings in one bump, deliberately
+separated by the tree-walker's runs: 62.6–68.1 (mean 64.9) then 62.5–68.8 (mean
+64.6), both bands **excluding 70**. ⚠️ **It also has a MECHANISM, which no
+earlier movement here had**: v0.7.0 made the machine's call, value and handler
+stacks grow from a small start instead of being allocated at their ceilings, and
+the same change reads **36.0 MB to 3.5** on a one-line program, measured here
+under the two tags. So this is not the instrument — but note the generator keeps
+most of its old peak (70 to 65, not 70 to 37), because a program that recurses
+grows those stacks toward the ceilings anyway. ⚠️ **Two sittings were taken
+even though the mechanism was known**, and that is the habit to keep: a cause
+makes a movement plausible and only the second band makes it a measurement.
 ⚠️ **AND THE MACHINE'S FINALLY MOVED TOO, to 70, at the second consecutive
 sitting whose band excluded 66** — 66.8–69.7 then 69.1–71.5. For five
 sittings it genuinely did swing about 66 (65.7, 65.9, 65.5, 67.0, 64.3) and
@@ -702,10 +805,12 @@ middle, while the time held inside 50.3–51.1s. v0.5.3 went tight again at
 511.7 once and then 556.7–558.5 four times — one low outlier rather than two
 clusters — while v0.5.5 was tight again at 562.4–564.3 and v0.5.7 tight at 575.5–578.1.
 v0.6.0 read four inside 584.8–586.7 and **one at 391.4**, the low-outlier shape
-v0.5.4 had. Eight sittings, four distributions, and the upper cluster has crept
-upward every time (547, 552, 558, 563, 577, 586) where the outliers have not —
-so the TOP of the range is a trend and the bottom is noise, which is why the
-table carries both ends rather than a centre. So a tight band is not evidence
+v0.5.4 had. v0.7.2 read four inside 617.6–620.5 and **one at 558.5** — the same
+low-outlier shape a third time, and the outlier is 167 MB higher than v0.6.0's.
+Nine sittings, four distributions, and the upper cluster has crept upward every
+time (547, 552, 558, 563, 577, 586, 620) where the outliers have not — so the
+TOP of the range is a trend and the bottom is noise, which is why the table
+carries both ends rather than a centre. So a tight band is not evidence
 the figure is reproducible, a wide one is not evidence of a change, and the
 shape is not even the same kind of thing twice; take five runs every time and
 quote what they say.
@@ -774,16 +879,23 @@ paste <(grep -o 'class="band tint"\|class="band"' templates/index.html) \
       <(grep -o '<p class="eyebrow">[^<]*' templates/index.html | sed 's/.*>//')
 ```
 
-There are **twelve** bands, in this order, starting tinted and alternating:
+There are **thirteen** bands, in this order, starting tinted and alternating:
 Install, The platforms, The build, The language, The capability, The extension,
-The reflection, The machine, The library, The guarantee, The name, Provenance.
+The reflection, **The coroutines**, The machine, The library, The guarantee,
+The name, Provenance. ⚠️ **v0.7.2's band went in at position 8 and flipped all
+five below it** — machine, library, guarantee, name, provenance — which is the
+third time a band has been inserted above the bottom of the page. Paste the two
+greps above and read the pairs before committing; the design diff cannot see a
+tint.
 
 ⚠️ **The nav holds six links and only two of them are bands** — Install and
-Tour. So the reflection band and the platforms band are reachable by anchor
-(`/#reflection`, `/#platforms`) and from the prose around them, but not from the
-bar; the reflection band took a direct question to find. Adding a link is two
-lines in `templates/masthead.html`, and the bar is already tight at phone
-width.
+Tour. So the reflection band, the platforms band and now **the coroutines band**
+are reachable by anchor (`/#reflection`, `/#platforms`, `/#coroutines`) and from
+the prose around them, but not from the bar; the reflection band took a direct
+question to find. Adding a link is two lines in `templates/masthead.html`, and
+the bar is already tight at phone width. ⚠️ **Three unlinked bands is worse than
+two, and the newest is the release headline** — this is offered on every bump
+and has never been authorized, so offer it again rather than doing it.
 
 ⚠️ **`extension` is not a keyword, and the home page's code block leaves it
 uncolored on purpose.** `Scanner.a24` says so in as many words: `unit`, `test`,
@@ -1008,6 +1120,89 @@ Beyond the language reference, what bites when writing the generator:
   program prints what it always did. ⚠️ **Nothing in `gen/` raises it**,
   checked by building: a `uses` added here could start it, and the build does
   not fail on a warning.
+- ⚠️ **COROUTINES ARE v0.7.0, THEY ADD NO KEYWORD, AND THE MINOR MOVED FOR THE
+  *WALK* RATHER THAN FOR THEM** — `Coroutine`, `Yield`, `Close`
+  [RT-037]–[RT-039] are three built-ins that only add names, where
+  `for … in` gaining a meaning [TYP-018] is a change to what an existing
+  program could mean. `LEX-010` is still **45** words, checked. This is
+  **level 1 of three**: the scheduler is `algol24-library`'s `threads`, and
+  carriers are priced at +15% and not built. Nothing in `gen/` makes a
+  coroutine, so nothing here was exposed; what follows was verified by running
+  it under the pinned machine, with v0.6.0 built in a worktree for the before.
+  - **The stack is the feature.** A `Yield` several frames below the `Resume`,
+    in procedures that know nothing about coroutines, resumes inside the frame
+    that gave way with every intermediate local intact — measured three frames
+    deep, locals 16/13/11 coming back correct on the second `Resume`. That is
+    what a generator cannot do.
+  - `C.Resume ()` answers **whether it gave way**, not whether it finished;
+    `C.Current` is the last `Yield`'s value; `C.Done` says the body has ended.
+  - ⚠️ **`Close` runs every `finally` and matches NO handler**, catch-all
+    included — verified: a body whose `try` carries both a bare `except` and a
+    `finally` runs the cleanup and never the arm. It answers whether it closed
+    one, so a second `Close` is `false` and closing a finished one is safe. A
+    cleanup may still raise, and that replaces the close [STM-025].
+  - ⚠️ **THE LAZY WALK NEEDS *BOTH* `Next` AND `Current`, and a real class is
+    why.** A class with `Next` alone is still
+    `Can only iterate a collection or a String.` — verified — so this turns an
+    error into a walk and changes no working program. Keying on `Next` alone
+    would have made the library's `Directory` silently iterable, handing the
+    loop a String where it wants a Boolean. `Elements` wins where a class
+    declares both.
+  - ⚠️ **`Coroutine (Body)` IS AN UNTYPED EXPRESSION, so a declared
+    `Coroutine` variable cannot be written.**
+    `var C : Coroutine := Coroutine (Body);` is
+    `Expected Coroutine, found an untyped expression.`, while `var C := …` and
+    `var C : Any := …` both work and `C is Coroutine` is true in each. A class
+    holding one declares the field `Any`. That is [VAL-001]'s cost on every
+    untyped answer, and the library hit it first. A *return* type may be
+    written — `function Evens () : Coroutine;` compiles and runs.
+  - `5 is Coroutine` is **false** rather than an error and `Yield ()` outside a
+    coroutine answers **false**; only the constructor refuses in a build with
+    no stack switch, and that refusal is catchable.
+  - ⚠️ **A coroutine collected while suspended does NOT run its cleanups** —
+    nothing of a program's may run inside a collection. `Close` is what runs
+    them. And Windows commits a coroutine's stack where POSIX leaves it lazy,
+    so how many may be held is bounded there and not here.
+  - **Measured here, not quoted**: a one-line program **36.0 MB at v0.6.0
+    against 3.5 at v0.7.2**; ten thousand suspended coroutines **350 MB**
+    (upstream reads 339 on its own machine); and the new `for … in` cursor at
+    four million passes over a List, **4.24s against 3.70s** interleaved, which
+    is 1.14× against the 1.15× upstream claims.
+- ⚠️ **v0.6.1 LOCATED THE RESOLVER, AND THE REASON NOTHING CAUGHT IT IS THE
+  BEST FINDING OF THESE FOUR RELEASES.** A resolution error printed its message
+  alone for every refusal since the pass was written, where a parse error
+  located above it and a runtime error below it [ERR-005]. Verified before and
+  after: v0.6.0 answers `Uncaught: Can't leave a 'finally' by 'Exit'.` and
+  v0.7.2 adds the file, the line and a caret. ⚠️ **FOUR CASES IN THE CORPUS
+  WERE EMPTY PROGRAMS** — one byte each, expecting a clean exit, all four
+  resolution errors, so they printed no diagnostic and there was nothing to
+  compare. **A case that cannot fail reads exactly like one that passes.** The
+  specification stated the right answer twenty lines from fixtures that
+  contradicted it, both halves machine-readable, and no script read both — so
+  *copy the output rather than retyping it* prevents a typo and is worthless
+  for checking a claim, and nothing in that advice says which you are doing.
+- ⚠️ **v0.7.1: AN `except` ARM'S VARIABLE BELONGS TO ITS ARM, and the damage
+  was a TYPE.** The tree walker bound it in the enclosing scope — the processor
+  a program is developed on, and the one `./test.sh` uses. Verified:
+  `on Count : String` over an `Integer` accumulator reads `Count = boom1` at
+  v0.7.0 and `Count = 1` at v0.7.2, with nothing raised and nothing warned.
+  [STM-017] and [STM-023] had the answer already: two handlers for one *type*
+  are refused and two for one *name* are not, so an enclosing binding would
+  make a legal program one name declared three times in one scope. v0.7.1 also
+  gives a coroutine as much stack as the main execution (it had an eighth), and
+  makes a stack that runs out **say so** instead of taking the program's
+  buffered output with it.
+- ⚠️ **v0.7.2 EMPTIED THE DEFECTS ANNEX, and the one to know is `Val`.** It
+  delegated *what is a number* to C's `strtod`, so five forms disagreed with
+  [RT-009]. Verified across the two tags: `Val ('0x1F')` 31.0 → **31**,
+  `Val ('1_000')` refused → **1000**, `Val ('5.')` 5.0 → **refused**. ⚠️ **Only
+  the acceptance moved** — a Double still goes to `strtod`, because a correctly
+  rounded decimal-to-binary conversion is a hard numerical problem C already
+  solves and an Algol-24 rewrite read `1.0E300` back as
+  `1.0000000000000002E300`. The other three were a deduced type being invisible
+  above its own declaration, a class declared in a body not being the local it
+  is, and a boxed local never being reclaimed. Nothing in `gen/` is exposed to
+  any of them.
 - ⚠️ **`finally` IS A KEYWORD AS OF v0.6.0, which is why the minor moved** —
   `[STM-025]`, and the first keyword taken since the bitwise operators.
   `LEX-010` is 45 words now. A `try` may carry one with or without handlers,

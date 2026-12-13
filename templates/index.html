@@ -484,6 +484,137 @@ Double 1.0E39 is too large to use here.</span></pre>
   </div>
 
   <div class="band">
+    <div class="wrap claim" id="coroutines">
+      <p class="eyebrow">The coroutines</p>
+      <h2>An execution of its own.</h2>
+      <div class="rule"></div>
+      <p>v0.7.0 gives the language <code>Coroutine</code>, <code>Yield</code> and
+         <code>Close</code> — three built-ins and <strong>no new keyword</strong>.
+         A coroutine is an execution with a stack of its own: it runs until it gives
+         way, and the next resume carries on from exactly there.</p>
+<pre><span class="com">/// The even numbers from 0, for as long as they are asked for.</span>
+<span class="kw">function</span> <span class="fn">Evens</span> () : Coroutine;
+<span class="kw">begin</span>
+    <span class="kw">procedure</span> <span class="fn">Body</span> ();
+    <span class="kw">begin</span>
+        <span class="kw">var</span> N := <span class="num">0</span>;
+
+        <span class="kw">while</span> <span class="kw">true</span> <span class="kw">do</span> <span class="kw">begin</span> <span class="fn">Yield</span> (N); N := N + <span class="num">2</span>; <span class="kw">end</span>
+    <span class="kw">end</span>
+
+    <span class="kw">Exit</span> <span class="fn">Coroutine</span> (Body);
+<span class="kw">end</span>
+
+<span class="kw">for</span> <span class="kw">var</span> E <span class="kw">in</span> <span class="fn">Evens</span> () <span class="kw">do</span>
+<span class="kw">begin</span>
+    <span class="kw">if</span> E &gt; <span class="num">10</span> <span class="kw">then</span> <span class="kw">break</span>;
+
+    <span class="fn">Write</span> (<span class="fn">Str</span> (E) + <span class="str">' '</span>);        <span class="com">// 0 2 4 6 8 10</span>
+<span class="kw">end</span></pre>
+      <p><strong>The stack is the whole of what it is for.</strong> A
+         <code>Yield</code> may sit several frames below the <code>Resume</code>, in
+         subprograms that know nothing about coroutines and keep no state of their own,
+         and the resume continues inside the one that gave way with every local of
+         every frame between them intact.</p>
+<pre>$ algvm deep.a24
+<span class="out">gave way: true
+handed over: 16
+three resumed, its own local still 16
+two resumed, its own local still 13
+one resumed, its own local still 11
+gave way: false
+done: true</span></pre>
+      <p>Three ordinary procedures calling each other, and only the innermost mentions
+         <code>Yield</code> at all. That is what a generator cannot do and why this is
+         not one — it is also what lets a project delete a hand-written state
+         machine rather than rename it. The demand was measured by a voxel engine being
+         ported to the language, which counted nineteen fields of resume state and a
+         115-line <code>case</code> whose only job was remembering which line came
+         next.</p>
+      <p><code>Resume</code> answers <em>whether it gave way</em> rather than whether
+         it finished, <code>Current</code> is what the last <code>Yield</code> handed
+         over, and <code>Done</code> says whether the body has ended.
+         <strong><code>Close</code> ends a suspended one by running every
+         <code>finally</code> between that <code>Yield</code> and the body — and
+         matching no handler.</strong></p>
+<pre>$ algvm close.a24
+<span class="out">opened
+gave way: true
+cleanup ran
+closed: true
+closed again: false
+done: true</span></pre>
+      <p>The program above has a catch-all arm and it is never reached, which is the
+         point: a close is not an exception a body may mistake for something else. It
+         answers whether it closed one, so closing twice and closing a finished
+         coroutine are both safe, and a cleanup may still raise — which replaces
+         the close as it replaces anything else leaving. The keyword that arrived one
+         release earlier is what makes any of this expressible.</p>
+      <p><strong>A lazy walk is the sixth structural protocol</strong>, beside
+         <code>Contains</code>, <code>ToString</code>, <code>Elements</code>,
+         <code>Compare</code> and <code>Get</code>/<code>Put</code>. A
+         <code>for … in</code> walks a coroutine, or any instance whose class
+         declares <code>Next</code> and <code>Current</code> — and that is the
+         change which moved the minor version, because three built-ins only add names
+         where this gives an existing construct a meaning it did not have.</p>
+      <p>It takes <em>both</em> members, and a real class is why that is written down
+         rather than left to fall out. The walk binds <code>Current</code>, so keying
+         on <code>Next</code> alone would be a silent wrong answer instead of a
+         refusal: the library's <code>Directory</code> declares a <code>Next</code> and
+         no <code>Current</code>, so it would have become iterable and handed the loop
+         a String where it wants a Boolean — every non-empty name truthy, the
+         walk ending at the first empty one. Half the pair still says so:</p>
+<pre>$ algvm nextonly.a24
+<span class="out">Uncaught: Can only iterate a collection or a String.</span></pre>
+      <p>Which is the sentence it always gave, so this turns an error into a walk and
+         changes no working program. Where a class declares <code>Elements</code> as
+         well, <code>Elements</code> wins and the snapshot it already meant is
+         untouched.</p>
+      <p><strong>Nothing runs in parallel, and that is the whole reason none of this
+         costs a program that does not use it.</strong> One execution runs at a time
+         and gives way where the program says so. This is level 1 of three: the
+         scheduler is the library's, written over these primitives, and real carriers
+         are designed, priced at about 15% on a call-heavy program, and not built
+         — every piece of the runtime's process-wide state would have to become
+         thread-local, including one word that generated code reads and writes
+         inline.</p>
+      <p>It made a one-line program cheaper rather than dearer. The machine's call
+         stack, value stack and handler stack were allocated at their ceilings; they
+         grow from a small start to the same ceilings now, which is what makes an
+         execution of its own affordable at all.</p>
+<pre>$ /usr/bin/time -l algvm oneline.a24     <span class="com"># v0.6.0</span>
+<span class="out">36.0 MB maximum resident</span>
+$ /usr/bin/time -l algvm oneline.a24     <span class="com"># v0.7.2</span>
+<span class="out"> 3.5 MB maximum resident</span></pre>
+      <p>Ten thousand suspended coroutines hold <strong>350 MB</strong> here, where one
+         release ago there was nothing to suspend. And the loop that walks them got
+         quicker on the way past: <code>for … in</code> asks a sequence for its
+         count directly where it used to look up a member named <code>Length</code>
+         once an iteration. Four million passes over a List read <strong>4.24s at
+         v0.6.0 against 3.70s now</strong>, interleaved — about 1.15&times;, which
+         was not the point of the change and is worth knowing anyway.</p>
+      <p>Giving way means setting one execution's stack aside and taking up another's,
+         which is hand-written assembly per calling convention — AArch64, x86-64
+         SysV and Microsoft x64 — so <strong>every platform this ships on has
+         them</strong>. The Windows arm passed CI before it worked, and that is worth
+         more than the feature: no test block on any platform made a coroutine, so a
+         green run meant only that the assembly had <em>assembled</em>. A step that
+         resumes one, yields two frames down, closes it and raises out of it went in
+         and segfaulted on its first run — the frame handed the body a stack
+         pointer aligned the way a function entry leaves it rather than the way a call
+         does, and that convention spills vector registers with the aligned
+         instruction. Eight bytes of padding fixed it.</p>
+      <p>Two things it does not do, said here rather than left to be found. A coroutine
+         collected while suspended does <strong>not</strong> run its cleanups: nothing
+         of a program's may run inside a collection, so an abandoned execution's stack
+         is simply released, and a program that wants those cleanups run calls
+         <code>Close</code>. And on Windows a coroutine's stack is committed where
+         POSIX leaves it lazy, so how many a program may hold is bounded there and is
+         not here.</p>
+    </div>
+  </div>
+
+  <div class="band tint">
     <div class="wrap claim" id="machine">
       <p class="eyebrow">The machine</p>
       <h2>Three processors, and they must agree.</h2>
@@ -497,7 +628,7 @@ Double 1.0E39 is too large to use here.</span></pre>
       <div class="facts">
         <div class="fact"><b>{{OPCODES}}</b><span>opcodes, one reference entry each</span></div>
         <div class="fact"><b>149</b><span>tests of the machine itself</span></div>
-        <div class="fact"><b>316</b><span>cases it answers like the others</span></div>
+        <div class="fact"><b>329</b><span>cases it answers like the others</span></div>
       </div>
       <p>Each of those entries carries a <em>worked example</em> as of v0.4.1 — a whole
          program, and the window of <code>algvm --list</code> where that instruction
@@ -509,22 +640,22 @@ Double 1.0E39 is too large to use here.</span></pre>
          so themselves — the only program reaching them declares three hundred
          globals.</p>
       <p>This page is the evidence, and the check runs on every push. The generator
-         that builds it is 2,374 lines of Algol-24 reading 30,000 lines of Markdown; run
+         that builds it is 2,374 lines of Algol-24 reading 34,000 lines of Markdown; run
          it under each processor in turn and the bytes that come out do not move.</p>
 <pre>$ ./build.sh                    <span class="com"># the compiled generator, 0.21s</span>
 $ mv site site-cc &amp;&amp; mkdir site
-$ algvm gen/Main.a24            <span class="com"># the machine, 4.78s</span>
+$ algvm gen/Main.a24            <span class="com"># the machine, 5.01s</span>
 $ diff -r site-cc site          <span class="com"># and it prints nothing</span></pre>
       <p>Starting it meant compiling first, every time, and as of v0.5.0 it does not
          have to. <code>algvm --emit</code> writes the bytecode out as a file and
          <code>algvm</code> runs that instead of a source tree:</p>
 <pre>$ algvm --emit gen/Main.a24 --out=gen.a24b
-$ algvm gen.a24b                <span class="com"># the same four pages, 4.47s</span></pre>
-      <p>Which is a third of a second off 4.78s, and saying so is more use than
+$ algvm gen.a24b                <span class="com"># the same four pages, 4.78s</span></pre>
+      <p>Which is a quarter of a second off 5.01s, and saying so is more use than
          quoting the headline. The release measures a game whose start-up falls from
          3.4s to 0.02, because almost all of it was compiling; this generator is the
-         opposite case. Compiling it costs 251ms of the 4.78 — 7 to scan, 220 to parse,
-         5 to resolve, 9 to check, 10 to emit — so an image saves those 251ms and
+         opposite case. Compiling it costs 246ms of the 5.01 — 8 to scan, 215 to parse,
+         5 to resolve, 8 to check, 10 to emit — so an image saves those 246ms and
          nothing else, the remaining four seconds being the machine actually running.
          The feature is worth exactly the ratio between those two numbers, and here
          that ratio is 5%.</p>
@@ -533,20 +664,26 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.47s</
          runs. An image is a build artifact and not a second seed: it carries the
          release that wrote it, and any other build refuses it rather than running
          bytes it would read as different instructions.</p>
-<pre>$ algvm gen-0.5.7.a24b
-<span class="out">This image was written by algvm 0.5.7 and this is algvm 0.6.0.  Re-emit it.</span></pre>
+<pre>$ algvm gen-0.6.0.a24b
+<span class="out">This image was written by algvm 0.6.0 and this is algvm 0.7.2.  Re-emit it.</span></pre>
       <p>There are <em>two</em> such refusals and they answer different questions. The
          release says whether the bytecode is this machine's; a separate format version
          says whether the wrapper around it can be read at all. A reader that could not
          tell them apart would report an encoding it has never seen as a stale
-         program — and v0.5.7 was the one release so far to trip the second, having
-         changed the format to record a file per line-table entry so that a diagnostic
-         could name the right one.</p>
-      <p>The two images above are both 49,984 bytes and differ in <strong>two</strong>
-         of them — the minor and patch digits of the version, this release having added
-         no opcode. Which is the whole reason the check cannot be on the bytes: nothing
-         in them says whether they still mean the same instructions, so the only thing
-         left to ask is which build wrote them.</p>
+         program — and v0.5.7 is still the one release to have tripped the second,
+         having changed the format to record a file per line-table entry so that a
+         diagnostic could name the right one.</p>
+      <p><strong>This is the boundary that makes the argument better than any of the
+         others.</strong> For five releases the two images of this generator differed
+         in exactly one byte, and at v0.6.0 in two. These differ in <strong>42,395 of
+         about fifty thousand</strong> — the same generator, the same four documents,
+         and the format version unchanged at 2. One construct is emitted differently,
+         <code>for … in</code> having stopped asking a sequence for its
+         <code>Length</code>, and that moved every offset, jump distance and line-table
+         entry after it. So the bytes changed meaning wholesale while the only field a
+         format check reads stayed exactly the same. Nothing in them says whether they
+         still mean the same instructions; the only thing left to ask is which build
+         wrote them.</p>
       <p>That refusal is what makes an image safe to hand to somebody rather than a
          trap to document. An opcode's <em>number</em> has never been part of this
          language's interface — the machine renumbers them freely, and the advice for
@@ -560,14 +697,14 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.47s</
          its test bodies put in, so one file cannot serve both. This generator's own
          124 tests run from one of each and report identically, and asking either
          image for the other mode is refused by name instead of answered wrongly. Its own gate compares the two paths over the
-         whole corpus: 250 programs answer identically from a file and from their
-         source, and the 66 the emitter refuses are checked to refuse the same way
+         whole corpus: 258 programs answer identically from a file and from their
+         source, and the 71 the emitter refuses are checked to refuse the same way
          either way.</p>
       <p>It also hosts the compiler: run <code>algc</code> <em>on</em> the machine and
          ask it for C, and the C is byte-identical to what a native <code>algc</code>
          emits — the whole front end and the whole back end, running as bytecode,
          agreeing to the byte.</p>
-      <p>The tree-walking interpreter is the slow one — 53.4s for the same four pages,
+      <p>The tree-walking interpreter is the slow one — 57.0s for the same four pages,
          having gained a collector of its own in v0.2.4 — and it agrees to the byte as
          well. A disagreement would be a bug in whichever processor is the odd one out,
          and that is most of what building a third one was for.</p>
@@ -580,7 +717,7 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.47s</
          freed, so every <code>Str</code> and every <code>+</code> was held for the life
          of the process.</p>
       <p>Building this site is the measurement. Peak memory fell from <strong>84 MB to
-         43 MB</strong> compiled and from <strong>321 MB to 70 MB</strong> on the machine,
+         43 MB</strong> compiled and from <strong>321 MB to 65 MB</strong> on the machine,
          for about 15% more time on the machine and none measurable anywhere else. It is
          easy to misremember any of this as a feature of the machine, and it is not.</p>
       <p>A runtime error now says where it happened, file and line, under the interpreter
@@ -595,12 +732,12 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.47s</
     </div>
   </div>
 
-  <div class="band tint">
+  <div class="band">
     <div class="wrap claim" id="library">
       <p class="eyebrow">The library</p>
       <h2>What alpha meant.</h2>
       <div class="rule"></div>
-      <p><code>algol24-library</code> v{{LIBRARY}} is eleven units, borrowing Turbo Pascal's names
+      <p><code>algol24-library</code> v{{LIBRARY}} is twelve units, borrowing Turbo Pascal's names
          as an homage rather than as a compatibility target. Its version is its own on
          purpose: the library is a <em>user</em> of the language rather than part of it,
          with its own repository, its own releases and its own record of what it has
@@ -617,7 +754,27 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.47s</
         <div class="unit"><b>dos</b><span>the environment, disks, process exec</span></div>
         <div class="unit"><b>testing</b><span>assertions, for programs that test themselves</span></div>
         <div class="unit"><b>reflect</b><span>describing a value, and comparing two by content</span></div>
+        <div class="unit"><b>threads</b><span>virtual threads, and the scheduler over them</span></div>
       </div>
+      <p><strong><code>threads</code> is the newest unit, and it is what v0.7.0's
+         coroutines were for.</strong> Virtual threads over the language's coroutines,
+         with the scheduler <em>here</em> rather than in the runtime: a
+         <code>Thread</code> to subclass, <code>Spawn</code>, <code>Sleep</code>,
+         <code>RunThreads</code>, a re-entrant <code>CriticalSection</code> and a
+         manual-reset <code>Gate</code>. One carrier, so nothing blocks —
+         everything that waits gives way — and one foreign function in the whole
+         unit, a nap, which is the only thing on its surface Algol-24 cannot express.
+         What it had to demonstrate before it was called done was a thread giving way
+         from three frames deep inside a call tree that knows nothing about threads,
+         which is the case a generator cannot answer and the reason the design is
+         stackful.</p>
+      <p>Its 33 tests were green on two processors the day it shipped and are green on
+         all three now. The machine needed two defects closed first, and neither was
+         this unit's or about coroutines at all: a <code>try</code> that unwinds into a
+         frame other than the one the raise came from read its captured variables out
+         of the wrong frame, and a class declared inside a body was not boxed like the
+         local it is. Both are older than coroutines, and <code>threads</code> was
+         simply the first program to stand in front of them.</p>
       <p><code>graph</code> and <code>sound</code> reach SDL2 through the language's own
          foreign function interface, which is the argument for having one: a library
          written in the language can go and get what the language does not have.</p>
@@ -631,9 +788,9 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.47s</
 <span class="fn">Circle</span> (V, <span class="num">320</span>, <span class="num">240</span>, <span class="num">180</span>);
 <span class="fn">Show</span> (V);</pre>
       <div class="facts">
-        <div class="fact"><b>11</b><span>units, each its own file</span></div>
-        <div class="fact"><b>888</b><span>tests across them</span></div>
-        <div class="fact"><b>121</b><span>reference examples, run not quoted</span></div>
+        <div class="fact"><b>12</b><span>units, each its own file</span></div>
+        <div class="fact"><b>621</b><span>tests across them</span></div>
+        <div class="fact"><b>127</b><span>reference examples, run not quoted</span></div>
       </div>
       <p>The examples are the part worth singling out. Every one in the library's
          reference is <em>run</em> and its output compared against what the entry claims,
@@ -660,7 +817,7 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.47s</
     </div>
   </div>
 
-  <div class="band">
+  <div class="band tint">
     <div class="wrap claim" id="reference">
       <p class="eyebrow">The guarantee</p>
       <h2>The specification is the authority.</h2>
@@ -671,10 +828,12 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.47s</
       <div class="facts">
         <div class="fact"><b>{{RULES}}</b><span>rules, each claimed by a case</span></div>
         <div class="fact"><b>252</b><span>unit tests in Algol-24</span></div>
-        <div class="fact"><b>318</b><span>cases in the corpus</span></div>
+        <div class="fact"><b>329</b><span>cases in the corpus</span></div>
       </div>
-      <p>Every case runs interpreted and compiled, and every run must be green; the 316
-         conformance and refusal cases run on the machine as well. A case the interpreter
+      <p>Every case runs interpreted and compiled, and every run must be green; every
+         one of them runs on the machine as well, which it did not until this
+         release — the two it was missing were in the directory of checked-in defect
+         reproductions, and that directory is empty now. A case the interpreter
          gets right and the compiled program gets wrong is a gap, and a gap is a failure
          rather than a note. A defect's test is stranger still: it records the wrong
          behavior and passes for as long as that behavior lasts, turning red the day the
@@ -686,7 +845,7 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.47s</
          turned out to be one bug, and its worst shape read a program-level variable as an
          imported enumeration's member, so every assignment to it was discarded in
          silence.</p>
-      <p>It has grown by seven since, and this site found one of them: a line of text
+      <p>It has grown by eleven since, and this site found one of them: a line of text
          coming back two characters short, because a cache remembering how many
          <em>characters</em> a string has was keyed on <em>where its bytes were</em>.
          Safe while text came from an allocator that never freed; wrong the moment a
@@ -709,7 +868,9 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.47s</
          between them, so a declaration can take a value no run of that program could
          produce.</p>
 <pre>$ ./defects.sh
-<span class="out">0 reproducing, 23 fixed, of 23 checked</span></pre>
+<span class="out">0 reproducing, 27 fixed, of 27 checked
+
+Green: every reported defect is fixed.</span></pre>
       <p>That harness is the only one here written to <em>fail</em>: each report is
          reduced to the smallest program that shows it and run under whichever
          processors disagree, so the sweep goes green only when every one is fixed and
@@ -943,6 +1104,69 @@ Uncaught: Index -1 out of range 0..4095.
          were always right, for a structural reason — they unwind a host stack through
          the call, where the machine keeps its own frames and had to be told what a
          handler below a nested call's floor means.</p>
+      <p><strong>v0.6.1 made the one unlocated pass locate, and why nothing here
+         caught it is worth more than the fix.</strong> A parse error has always
+         printed a three-line excerpt naming the file, the line and the offending
+         token, and a runtime error says <code>at file:line</code> — while the
+         pass between them, the one that resolves names, printed its message alone for
+         every refusal it has ever made. A program with more than one candidate site
+         named none of them.</p>
+<pre>$ algc never.a24                <span class="com"># v0.6.0</span>
+<span class="out">Uncaught: Can't leave a 'finally' by 'Exit'.</span>
+$ algc never.a24                <span class="com"># v0.6.1</span>
+<span class="out">[ERROR] never.a24: Can't leave a 'finally' by 'Exit'.
+[ERROR] 8 |         Exit;
+[ERROR]   |         ^^^^</span></pre>
+      <p><strong>And the reason no gate saw it is that four cases in the corpus were
+         empty programs.</strong> Each was one byte, expecting a clean exit, and all
+         four were resolution errors — so they printed no diagnostic and there
+         was nothing to compare. A case that cannot fail reads exactly like a case that
+         passes, in every report either one produces. All four carry real programs now,
+         and eleven recorded outputs gained the excerpt they should always have had.
+         The specification had stated the correct answer twenty lines from fixtures
+         that contradicted it, both halves machine-readable, and no script read
+         both.</p>
+      <p>v0.7.1 answered something the language had never said: <strong>an
+         <code>except</code> arm's variable belongs to that arm.</strong> The tree
+         walker bound it in the enclosing scope instead — assigning over a
+         variable of that name, or creating one where there was none, and leaving it
+         behind once the arm was over. The damage was a <em>type</em> rather than a
+         name:</p>
+<pre>$ algc caught.a24               <span class="com"># v0.7.0, interpreted</span>
+<span class="out">Count = boom1</span>
+$ algc caught.a24               <span class="com"># v0.7.1</span>
+<span class="out">Count = 1</span></pre>
+      <p>An Integer accumulator came back holding a String, after which adding one to
+         it concatenated. Nothing raised and nothing warned, in a language where a
+         written type is not a suggestion. The rules had the answer already rather than
+         needing a judgment: two handlers for one <em>type</em> are refused and two for
+         one <em>name</em> are not, so an arm bound in the enclosing scope would make a
+         legal program one name declared three times in one scope — which is
+         refused in every scope. Both rules stand only if each arm scopes its own.</p>
+      <p><strong>And v0.7.2 emptied the annex, which has not happened before.</strong>
+         Four defects were open and all four are closed: two correct programs being
+         refused, one leak, and one wrong answer that had been delegating a question
+         about this language to a different one. <code>Val</code> asked C what a
+         number is, so five spellings disagreed with the rule that says what one
+         is.</p>
+<pre>$ algc val.a24                  <span class="com"># v0.7.0</span>
+<span class="out">31.0
+Uncaught: Val failed: '1_000' is not a number.</span>
+$ algc val.a24                  <span class="com"># v0.7.2</span>
+<span class="out">31
+1000</span></pre>
+      <p>A hexadecimal literal is an Integer in this language and was coming back a
+         Double; a digit separator is permitted and was refused. It went the other way
+         too &mdash; <code>'5.'</code>, <code>'.5'</code>, <code>' 42'</code> and
+         <code>'+7'</code> were all accepted, and no literal in the language spells
+         any of them. <strong>Only the acceptance moved.</strong> A correctly rounded decimal-to-binary conversion is
+         a hard numerical problem C already solves, and a rewrite of it in Algol-24 got
+         every literal form right and read <code>1.0E300</code> back a bit wrong
+         — so the division is the thing worth copying: take the part that is this
+         language's question and leave the part that is arithmetic.</p>
+      <p>An empty annex is a statement about today rather than a claim that the
+         implementation is finished. The next report from a project using the language
+         opens it again, which is what the file is for.</p>
       <p>Then there is the compiler itself. It compiles itself, compiles itself again
          with the result, and the two emissions must be byte-identical. That is a
          determinism check as much as a correctness one — no hash-order iteration, no
@@ -953,7 +1177,7 @@ Uncaught: Index -1 out of range 0..4095.
     </div>
   </div>
 
-  <div class="band tint">
+  <div class="band">
     <div class="wrap claim">
       <p class="eyebrow">The name</p>
       <h2>Why Algol, and why 24.</h2>
@@ -974,7 +1198,7 @@ Uncaught: Index -1 out of range 0..4095.
     </div>
   </div>
 
-  <div class="band">
+  <div class="band tint">
     <div class="wrap claim">
       <p class="eyebrow">Provenance</p>
       <h2>It began as Lox.</h2>

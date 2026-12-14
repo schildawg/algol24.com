@@ -86,7 +86,7 @@ text for the Reference and Opcodes pages. One pinned commit, so the
 documentation on the site cannot drift from the compiler that generated it.
 
 ⚠️ **There are TWO submodules now, pinned to two different releases.**
-`vendor/algol24-library` is at **v0.4.1** where the compiler is at **v0.7.3**,
+`vendor/algol24-library` is at **v0.4.1** where the compiler is at **v0.7.5**,
 and that is not drift: the library is a *user* of the language rather than part
 of it, with its own repository and its own releases. Its `REFERENCE.md` is the
 source of the Library page, on the same terms — the page describes a library
@@ -116,7 +116,8 @@ page describing the newest code, and the formulae would still win.
 SO THE LATENCY IS ONE RELEASE.** `v0.7.2_1` is a **revision** rather than a
 release — nothing in the core changed, and bumping its version would have
 claimed a change that repository did not make — and it moves all three library
-pins to 0.4.1; `v0.7.3` carries them. Waiting was right and the figure was never
+pins to 0.4.1; `v0.7.3` carries them, as do `v0.7.4` and `v0.7.5`. Waiting was
+right and the figure was never
 wrong, which is the argument for pinning to what ships rather than to what
 exists. Note the revision *is* meaningful to Homebrew, which keys a bottle on
 version and revision together.
@@ -148,7 +149,7 @@ release actually means for this site. `finished/PLAN-0.2.4.md` there carries
 the root cause of every defect that release closed.
 
 ⚠️ **Pin to a release tag, because a pin can vanish.** The submodules track
-`v0.7.3` and the library's `v0.4.1`. An earlier pin, `01b2778`, was rewritten
+`v0.7.5` and the library's `v0.4.1`. An earlier pin, `01b2778`, was rewritten
 out of the compiler repository's history, and from then on `actions/checkout` failed with
 `upload-pack: not our ref` before a single build step ran — a green local tree
 and a red CI, for a reason that has nothing to do with the site. A tag does not
@@ -353,6 +354,17 @@ Three more things that are only visible by reading several files at once:
     differing, unchanged, so the page keeps that block and only its quoted
     release moved. One release, 1 byte and 42,395 bytes, one verdict: the count
     was never the question.
+    ⚠️ **AND v0.7.4 AND v0.7.5 ARE ONE BYTE EACH AS WELL, SO THE EMITTER HAS NOT
+    MOVED IN THREE RELEASES.** All of v0.7.3's, v0.7.4's and v0.7.5's images of
+    this generator are **49,899 bytes**, and each adjacent pair differs in one
+    byte at offset 17 — `17 63 64` and `17 64 65`, the patch digit again. Those
+    three releases changed the machine's collector twice and where its dispatch
+    loop collects once; none of it is in the emitter, and the release check
+    refuses each image anyway, which is the point. ⚠️ **Re-derive both ends on a
+    bump**: `cmp -l old.a24b new.a24b | wc -l` against the previous tag, and the
+    v0.6.0 block for the wholesale end. The 42,395 has now held across three
+    bumps and must still be re-derived rather than assumed — it is one `for … in`
+    change away from moving.
   - ⚠️ **`--test` IS A SECOND IMAGE.** `--test` changes what gets compiled, so
     `--emit --test` writes its own file; `gen/Main.a24`'s 124 tests run from
     one, and asking either image for the other mode is refused by name.
@@ -470,7 +482,7 @@ drift from the page a reader is looking at.
 ⚠️ **EVERYTHING ELSE ON THE PAGE IS A LITERAL, and this is the whole list.**
 Re-measure every one of them on a bump, each from the harness that owns it:
 
-| figure | at v0.7.3 | from |
+| figure | at v0.7.5 | from |
 | --- | --- | --- |
 | unit tests | 252 | `./test.sh` in the compiler repo |
 | cases in the corpus | 329 | `./conform.sh` — *the language: N passed* |
@@ -554,7 +566,15 @@ sentence of its own.
 THE SWEEP HELD AT 27.** `DEF-42` was filed against the machine's own collector
 while v0.7.2 was still being written up, and v0.7.3 closes it, so the annex is
 empty again and `./defects.sh` reads *0 reproducing, 27 fixed, of 27 checked*
-either side of it. **A defect can therefore come and go without touching any
+either side of it. ⚠️ ⚠️ **AND IT HELD AT 27 THROUGH THE WHOLE OF v0.7.4 AND
+v0.7.5 AS WELL, INCLUDING THROUGH THE SAME DEFECT BEING CLOSED TWICE.** v0.7.3
+closed `DEF-42` on a cause that was not its cause and v0.7.4 closed it on the
+right one; the sweep read 27 before, between and after, and the annex reads
+*there are none* at both ends. **So three unmoved figures are compatible with a
+defect being opened, closed wrongly, re-opened in substance and closed again** —
+read `RELEASES.md` and `spec/DEFECTS.md`, never the summary lines alone. The
+annex's own list of what hid each of the last five closures is worth reading on
+every bump; for `DEF-42` it says *every instrument either hid it or moved it*. **A defect can therefore come and go without touching any
 figure this site quotes**, which is a third way for a release to be invisible
 here after the corpus and the sweep: `DEF-42` carries **no reproduction in
 `defects/`** at all, the only known one being a perturbation of the library's
@@ -775,49 +795,81 @@ it would be a fifth way of running the same 124 tests for about a second —
 worth considering, not yet decided.
 
 **There are three processors now, and the generator agrees with itself under
-all of them.** Measured on this machine at v0.7.3, building all four pages —
+all of them.** Measured on this machine at v0.7.5, building all four pages —
 time, and peak resident memory against the same run under v0.2.5, before text
 became collectable:
 
 | | time | peak RSS | RSS at v0.2.5 |
 | --- | --- | --- | --- |
-| compiled to C | **0.22s** | **43 MB** | 84 MB |
-| bytecode, `algvm gen/Main.a24` | **5.50s** | **28 MB** | 321 MB |
-| bytecode, from an image | **5.04s** | 24 MB | |
-| bytecode, `--algol-loop` | **8.18s** | 28 MB | |
-| tree-walking, `algc gen/Main.a24` | **58.8s** | **598–620 MB** | 1302 MB |
+| compiled to C | **0.23s** | **45 MB** | 84 MB |
+| bytecode, `algvm gen/Main.a24` | **5.09s** | **40 MB** | 321 MB |
+| bytecode, from an image | **4.84s** | 35 MB | |
+| bytecode, `--algol-loop` | **7.69s** | 40 MB | |
+| tree-walking, `algc gen/Main.a24` | **60.6s** | **487–622 MB** | 1302 MB |
 
-⚠️ ⚠️ **THE MACHINE'S PEAK HALVED AND THE CAUSE IS THE BEST-ISOLATED MOVEMENT
-THIS TABLE HAS EVER CARRIED.** v0.7.3 gave the **C dispatch loop a collection
-safe point**, which it had never had: the loop is written in Algol-24 and the
-emitter puts a safe point at the top of every loop body, but `vm/dispatch.c`
-replaces that body, so the machine collected only where a handler happened to
-contain a loop of its own. `--algol-loop` is what proves it, because that loop
-always had one — all four measured in one sitting:
+⚠️ ⚠️ **THE MACHINE'S PEAK HALVED AT v0.7.3 AND HAS NOW GIVEN A THIRD OF IT
+BACK, AND `--algol-loop` IS WHAT SEPARATES THE TWO CAUSES.** v0.7.3 gave the
+**C dispatch loop a collection safe point**, which it had never had: the loop is
+written in Algol-24 and the emitter puts a safe point at the top of every loop
+body, but `vm/dispatch.c` replaces that body, so the machine collected only
+where a handler happened to contain a loop of its own. That took 66 MB to 28.
+Then **v0.7.4 moved the safe point off the top of every instruction** into the
+nine arms a program can come round through (`OP_LOOP`, `OP_RETURN`, `OP_LONG`
+and the six call forms), and **v0.7.5 handed collection over to the machine's own
+policy** — `algvm` is itself a compiled Algol-24 program, so the emitter's own
+safe points were running a *second* policy underneath it at `ALG_COLLECT_EVERY`'s
+default. Three tags, three runs each, one sitting:
 
-| | peak RSS | time |
-| --- | --- | --- |
-| v0.7.2, C loop | 63.8–69.9 | 5.25–5.29s |
-| v0.7.2, `--algol-loop` | 28.4–29.1 | 8.08–8.28s |
-| v0.7.3, C loop | 28.0–29.2 | 5.45–5.56s |
-| v0.7.3, `--algol-loop` | 26.5–28.8 | 8.04–8.23s |
+| | C loop, peak | C loop, time | `--algol-loop`, peak |
+| --- | --- | --- | --- |
+| v0.7.3 | 27.1–28.9 | 5.41–5.46s | 27.6–29.1 |
+| v0.7.4 | 30.4–33.2 | 5.05–5.09s | 27.5–28.4 |
+| v0.7.5 | 37.7–40.2 | 5.04–5.06s | 39.3–41.2 |
 
-So the 65 MB this file carried for releases was **the absence of a safe point**
-and not the machine's working set. It costs **4.5%** of time here, interleaved,
-against the **1.4%** the release measured on `Fib (27)` — and that gap is the
-finding rather than a disagreement: a safe point in a program that barely
-allocates is an increment and a compare, and in one that allocates this hard it
-is the collecting it should have been doing. ⚠️ **Three sittings now, all
-excluding 65** (26.9–29.0, 28.0–29.2, 27.4–29.2), so this is settled rather than
-pending a second band.
+⚠️ **READ THE LAST COLUMN FIRST, because it is what makes this two findings and
+not one.** v0.7.4's change is in the C loop alone and shows as **time** — 5.43s
+to 5.07, a 6.6% gain — with the Algol-24 loop's peak untouched at 28, that
+loop's safe point never having been in question. v0.7.5's shows in **both**
+loops, because handing collection over turns off the emitter's own tick wherever
+it was running. A movement that appears under both loops cannot be the
+placement, and a movement that appears under one cannot be the hand-over; there
+was no way to tell them apart without the switch.
 
-⚠️ **AND IT MOVED A FIGURE NOBODY WAS WATCHING: WHAT AN IMAGE SAVES.** This file
-and the page both said an image saves the compile phases *and nothing else*,
-which was true and is not. Interleaved in one sitting, source against image:
-v0.7.2 reads **5.26s against 4.99** — 267ms saved for 254ms of front end — and
-v0.7.3 reads **5.50s against 5.04**, which is **455ms saved for 256ms**. The
-difference is that the compile's garbage now costs something to sweep. Re-derive
-that pair on a bump instead of carrying the phase timings forward as the answer.
+So the 65 MB this file carried for releases was the absence of a safe point, and
+the 28 it carried for one release was a safe point fired more often than anyone
+intended to pay for. `Fib (27)` measured that placement at 1.4% and this
+generator at 4.5%, and `prism` measured **6%** — which is why it moved. ⚠️ **The
+v0.7.3 figure was correct, well isolated, given a mechanism, and confirmed over
+three sittings, and it still described only two releases.** Nothing about how it
+was measured was wrong. Re-measure the column; do not trust its history.
+
+⚠️ ⚠️ **AND `--collect 0` WAS CONNECTED TO NOTHING, WHICH THIS FILE REPEATED AS
+IF IT WERE A FACT ABOUT THE DESIGN.** The note below used to explain that
+`--collect 0` "changed nothing, because the machine's own interval lives in the
+Algol-24 body the C loop replaces." That explanation was invented to fit the
+observation and v0.7.5 says what was actually true: the flag was overridden by
+the emitter's own tick, and `vm/run.a24` had claimed otherwise for several
+releases. Measured here on the generator — v0.7.3 `--collect 0` reads **28 MB**,
+the same as its default and the same as every other setting; v0.7.5 reads
+**197 MB**, with `--collect 200000` at 30 against the default's 40. ⚠️ **A knob
+whose whole range moves a number by nothing is a knob to distrust rather than a
+fact to explain**, and this one was the obvious instrument for asking whether
+the collector was involved in a fault — which is exactly what it was reached
+for, and exactly where it misled. See `DEF-42` below.
+
+⚠️ **AND THE FIGURE NOBODY WAS WATCHING — WHAT AN IMAGE SAVES — WENT OUT AND
+CAME BACK, WHICH IS THE BEST ARGUMENT IN THIS FILE FOR RE-DERIVING RATHER THAN
+REASONING.** The claim was that an image saves the compile phases *and nothing
+else*. Interleaved in one sitting, source against image: v0.7.2 read **5.26s
+against 4.99** — 267ms saved for 254ms of front end, the phases exactly — and
+v0.7.3 read **5.50s against 5.04**, which is **455ms saved for 256ms**, nearly
+twice. That was correctly measured and correctly explained: the compile's
+garbage had started costing something to sweep. v0.7.5 reads **5.09s against
+4.84** over nine interleaved pairs, which is **250ms saved for 262ms** of front
+end — back to the phases and nothing besides, the sweep having been handed to a
+policy that collects a fiftieth as often. **One claim, true then false then true
+again across three releases, with a sound reason at every step.** Re-derive the
+pair; the explanation is not a substitute for it.
 
 ⚠️ **THE RSS CONVENTION IS BYTES ÷ 1048576, and this file did not say so for
 five releases.** `/usr/bin/time -l` reports *maximum resident set size* in
@@ -834,12 +886,16 @@ v0.5.3, 31,259 at v0.5.4, 31,480 at v0.5.5, 32,065 at v0.5.7, 32,428 at v0.6.0
 and **34,323** at v0.7.2 — which was **+5.8%**, the largest jump since v0.4.1,
 most of it the library reference gaining `threads` and six entries. So the
 interpreted time going 53.4s to 57.0s was +6.7% of time for +5.8% of input and
-was not a finding. ⚠️ **v0.7.3 reads 34,323 as well — not one line** — the
-library's `REFERENCE.md` being byte-identical across 0.4.0 and 0.4.1 and the
-specification untouched, so every time in the table above moved on **zero**
-input: 0.21 to 0.22, 5.01 to 5.50, 57.0 to 58.8. Most of that is the session and
-one part of it is real; see the safe-point note under the table for which is
-which. Check the input size before chasing a time:
+was not a finding. ⚠️ **v0.7.3, v0.7.4 and v0.7.5 all read 34,323 — not one line across three
+releases** — the library's `REFERENCE.md` being byte-identical across 0.4.0 and
+0.4.1, and `spec/ALGOL-24.md` and `vm/REFERENCE.md` untouched since v0.7.2. So
+every time in the table above has moved twice on **zero** input: 0.21 to 0.22 to
+0.23, 5.01 to 5.50 to 5.09, 57.0 to 58.8 to 60.6. ⚠️ **Three releases with no
+input change is the cleanest instrument this file has ever had, and it says the
+machine's column moved for a reason and the tree-walker's did not** — nothing in
+v0.7.4 or v0.7.5 touches `algc` at all, so its 58.8 to 60.6 is session and its
+peak's low outlier is session, while the machine's 5.50 to 5.09 is isolated to
+one release by the table above. See the safe-point note under the table. Check the input size before chasing a time:
 v0.4.1 was +4.8% of input for +2.7% of interpreted time and +3.8% of its peak.
 ⚠️ **v0.4.2 added eighteen lines and every time above still moved**, by 3–6%,
 which is the whole argument for the rule below: at +0.06% of input there is
@@ -879,15 +935,27 @@ they first looked stale, with a note to decide on a second sitting:
 | v0.6.0 | **70.2** | 41.3 |
 | v0.7.2 | **64.9** then **64.6** | 42.4 |
 | v0.7.3 | **28.2**, **28.6**, **28.5** | 43.0 then 44.8 |
+| v0.7.5 | **39.5** (18 runs, 37.7–40.6) | **45.0** (43.8–45.7) |
 
 **The compiled one ROSE and moved to 43 at v0.5.7** — six sittings in one
 direction with the last two bands excluding 38 entirely. It read 41.3 at
 v0.6.0 and 42.4 at v0.7.2, both inside the band (41.3–43.5 this sitting), so 43
 stays — two releases of holding still is what the figure is supposed to do.
-⚠️ **At v0.7.3 it is under suspicion again and 43 still stays**: one sitting read
+⚠️ **At v0.7.3 it was under suspicion again and 43 stayed**: one sitting read
 41.3–44.3 (mean 43.0) and a second 43.5–46.7 (mean 44.8), so **one** band
-excludes 43 and one does not. That is one sitting short of a finding by the rule
-below, which is exactly the case it exists for. Decide it on the next bump.
+excluded 43 and one did not — one sitting short of a finding, left for the next
+bump by the rule below.
+⚠️ ⚠️ **AND THE NEXT BUMP DECIDED IT: 43 BECOMES 45.** v0.7.5 reads 43.8–45.7
+(mean 45.0), so that is **two consecutive bands excluding 43**, which is the rule
+satisfied. Note what the rule bought here: nothing in either release touches the
+C back end, there is no mechanism, and the honest reading is that the compiled
+peak has been drifting upward for ten sittings (38.4, ~38, 38.5, 39.2, 39.9,
+42.7, 41.3, 42.4, 44.8, 45.0) rather than stepping. **A figure can need moving
+without anything having happened** — and quoting 43 for a third release would
+have been quoting a number no band had contained for two bumps.
+⚠️ **The machine's column stops being comparable after v0.7.3**, the collection
+policy having changed twice underneath it; read the three-tag table under the
+speed table rather than this column for anything after v0.7.2.
 ⚠️ ⚠️ **AND THE MACHINE'S CAME BACK DOWN, to 65, which is the first time this
 rule has moved a figure DOWNWARD.** Two sittings in one bump, deliberately
 separated by the tree-walker's runs: 62.6–68.1 (mean 64.9) then 62.5–68.8 (mean
@@ -939,11 +1007,17 @@ v0.5.4 had. v0.7.2 read four inside 617.6–620.5 and **one at 558.5** — the s
 low-outlier shape a third time, and the outlier is 167 MB higher than v0.6.0's.
 v0.7.3 read 597.6, 608.3, 618.9, 619.3, 620.2 — **no outlier at all and a
 fifth shape**, a spread filling the whole band the previous sitting had split.
-Ten sittings, five distributions, and the top of the range has held (547, 552,
-558, 563, 577, 586, 620, 620) where the outliers have not — so the TOP of the
+v0.7.5 read four inside 618.4–622.4 and **one at 487.3** — the low-outlier
+shape for the **fourth** time, and the lowest outlier since v0.6.0's.
+Eleven sittings, five distributions, and the top of the range has held (547, 552,
+558, 563, 577, 586, 620, 620, 622) where the outliers have not — so the TOP of the
 range is a trend and the bottom is noise, which is why the table carries both
-ends rather than a centre. ⚠️ **This is the first sitting whose spread is not
-the previous one's shape minus noise, and the input did not move by one line**,
+ends rather than a centre. ⚠️ **The shape is not even stably one of five: the
+low-outlier shape has now appeared at v0.5.4, v0.6.0, v0.7.2 and v0.7.5 with
+three other shapes interleaved between them**, so it is not a property the
+sittings are converging on either. ⚠️ **And v0.7.4 and v0.7.5 touch nothing in
+`algc` whatsoever** — the whole of both releases is the machine — so this
+sitting is a reading of the instrument with the program held exactly still,
 which should retire any remaining temptation to read the distribution as
 anything about the program. So a tight band is not evidence
 the figure is reproducible, a wide one is not evidence of a change, and the
@@ -963,13 +1037,17 @@ the ~13% claimed) and buys the memory column above: a String used to come from
 an arena that never freed, so every `Str` and every `+` was permanent.
 
 `--algol-loop` turns off the hand-written C dispatch loop v0.2.5 introduced, so
-the pair above measures it: **1.49×** here at v0.7.3, against the 1.51× that
-release claims. Worth keeping as an independent check of someone else's headline
-figure — and note it moves whenever the C loop gains work: it read 1.62× at
-v0.7.2 and fell to 1.49 because v0.7.3 put a safe point in the C loop and none
-in the Algol-24 one, which already had it. ⚠️ **So a FALLING ratio here is the C
-loop getting slower, not the interpreter getting quicker**, and the same was
-true at v0.2.6 where the new write barrier fell in the loop.
+the pair above measures it: **1.51×** here at v0.7.5, against the 1.51× v0.2.5
+claims. Worth keeping as an independent check of someone else's headline
+figure — and note it moves whenever the C loop gains or loses work. It read
+1.62× at v0.7.2, fell to **1.49** at v0.7.3 because that release put a safe
+point in the C loop and none in the Algol-24 one, which already had it, and came
+back to **1.51** at v0.7.5 because v0.7.4 took most of that safe point out again.
+⚠️ **So a FALLING ratio here is the C loop getting slower, not the interpreter
+getting quicker**, and the same was true at v0.2.6 where the new write barrier
+fell in the loop. ⚠️ **The ratio returning to its old value does not mean the
+loop returned to its old state** — three releases of collector work sit between
+1.51 and 1.51, and the peak column is where they show.
 
 Byte-identical output from the compiled back end and the machine, and the tests
 pass under `algvm --test` as well. Worth re-running on a pin bump, because this
@@ -977,6 +1055,28 @@ is a far better exercise of a processor than any single corpus case: 2,374 lines
 of Algol-24 reading 30,000 lines of Markdown. `--collect 100` — collecting every
 hundred instructions — also produces identical output, which is the collector
 check worth having.
+
+⚠️ ⚠️ **AND UNTIL v0.7.5 THAT CHECK WAS NOT COLLECTING EVERY HUNDRED
+INSTRUCTIONS AT ALL, WHICH IS WHY IT USED TO BE FREE.** `--collect` was
+overridden by the emitter's own tick inside `algvm`, so every setting ran at the
+same interval and `--collect 100` cost the same five seconds as a plain run. The
+strictest-looking check here was the cheapest, and that should have been the
+tell. Measured at v0.7.5 on this generator, alone and `ALG_TEXT_CHECK=1`:
+
+| `--collect` | time | peak RSS |
+| --- | --- | --- |
+| 100 | **145.07s** | **24.1 MB** |
+| 1000 | 19.6s | |
+| 10000 | 6.55s | |
+| 100000 | 5.23s | |
+| 2000000 (the default) | 5.09s | 40 MB |
+| 0 (off) | 4.85s | **197 MB** |
+
+**It still passes and it is still worth running** — identical output, and the
+lowest peak anything here produces, which is what collecting constantly ought to
+look like. ⚠️ **Budget two and a half minutes for it and do not read a quick one
+as a pass**: if `--collect 100` comes back in five seconds, the flag is being
+ignored, which is the state this project shipped in for five releases.
 
 ⚠️ **The tree-walker was the odd one out at v0.2.6, by two characters, and
 v0.2.7 was the fix.** It truncated one line of 27,875 — `D-3` in
@@ -1331,10 +1431,12 @@ Beyond the language reference, what bites when writing the generator:
     them. And Windows commits a coroutine's stack where POSIX leaves it lazy,
     so how many may be held is bounded there and not here.
   - **Measured here, not quoted**: a one-line program **36.0 MB at v0.6.0
-    against 3.5 at v0.7.3**; ten thousand suspended coroutines **344 MB** at
-    v0.7.3 and 350 at v0.7.2 (upstream reads 339 on its own machine); and the new
-    `for … in` cursor at four million passes over a List, **4.44s against 3.90s**
-    interleaved, which is 1.14× against the 1.15× upstream claims. ⚠️ **Every one
+    against 3.5 at v0.7.5** — both figures reproducing to the decimal across
+    three sittings now; ten thousand suspended coroutines **342 MB** at v0.7.5,
+    344 at v0.7.3 and 350 at v0.7.2 (upstream reads 339 on its own machine); and
+    the new `for … in` cursor at four million passes over a List, **4.42s against
+    3.77s** interleaved, which is 1.17× against the 1.15× upstream claims — it
+    read 1.14× at v0.7.3, so re-derive it rather than quoting either. ⚠️ **Every one
     of these wants re-deriving rather than carrying forward**, the 10k figure
     having moved 6 MB on a release that touched neither coroutines nor the loop.
 - ⚠️ **v0.6.1 LOCATED THE RESOLVER, AND THE REASON NOTHING CAUGHT IT IS THE
@@ -1372,8 +1474,11 @@ Beyond the language reference, what bites when writing the generator:
   above its own declaration, a class declared in a body not being the local it
   is, and a boxed local never being reclaimed. Nothing in `gen/` is exposed to
   any of them.
-- ⚠️ **v0.7.3 IS ONE FIX AND IT IS THE BEST ARGUMENT IN THESE FIVE RELEASES FOR
-  COMPARING TWO IMPLEMENTATIONS OF ONE THING.** `DEF-42`: the **C dispatch loop
+- ⚠️ ⚠️ **v0.7.3 IS ONE FIX, IT IS STILL THE BEST ARGUMENT HERE FOR COMPARING
+  TWO IMPLEMENTATIONS OF ONE THING, AND IT CLOSED `DEF-42` ON THE WRONG CAUSE.**
+  Read this entry with v0.7.4's below it: what follows is a real absence in a
+  real place that really did move this site's memory figures, and it was **not
+  what the report was about**. The absence: the **C dispatch loop
   had no collection safe point at all**. The machine's loop is a loop in compiled
   Algol-24 and the emitter puts a safe point at the top of its body, but
   `vm/dispatch.c` replaces that body — so collections fired only where a
@@ -1388,11 +1493,19 @@ Beyond the language reference, what bites when writing the generator:
     to carry forward. It moved under observation — an `fprintf` in the release
     path changed which test failed — and resisted reduction, since cutting
     anything out changed the allocation schedule and the schedule was the
-    trigger. `--collect 0` changed nothing, because the machine's own interval
-    lives in the Algol-24 body the C loop replaces, while `ALG_COLLECT_EVERY`
-    did control it, those being the emitted safe points inside handlers. The
-    question that settled it in one line was **which of the two dispatch loops
-    fails?** — `--algol-loop` passed and the C loop did not.
+    trigger. `--collect 0` changed nothing, while
+    `ALG_COLLECT_EVERY` did control it. ⚠️ **THE EXPLANATION THIS FILE GAVE FOR
+    THAT WAS INVENTED TO FIT IT AND WAS WRONG** — it said the machine's own
+    interval lives in the Algol-24 body the C loop replaces. The truth, which
+    v0.7.5 states and this file has now measured, is that `--collect` was simply
+    **overridden**: `algvm` is a compiled Algol-24 program and the emitter's own
+    tick collected underneath the machine's stated policy, so every `--collect`
+    setting read the same number. A flag that cannot move a figure is not
+    evidence about the collector, and treating it as evidence is what cost the
+    wrong conclusion. The question that settled *which loop* in one line was
+    **which of the two dispatch loops fails?** — `--algol-loop` passed and the C
+    loop did not. ⚠️ **But note that this answered a narrower question than
+    anyone took it for**: it located a missing safe point, not the defect.
   - ⚠️ **`vm/dispatch.sh` now fails if the generated loop has no safe point**,
     seen red by removing it from the generator. That catches the regression and
     not the class: `vm/conform.sh` runs the corpus under the C loop alone, so
@@ -1401,7 +1514,87 @@ Beyond the language reference, what bites when writing the generator:
     is the only comparison of the two there is here.
   - Measured here rather than quoted: the safe point costs **4.5%** of time on
     this generator against the 1.4% the release measured on `Fib (27)`, and
-    takes the machine's peak from 66 MB to 28. See the speed table.
+    takes the machine's peak from 66 MB to 28 — both figures since overtaken,
+    see the speed table.
+- ⚠️ ⚠️ **v0.7.4 IS WHERE `DEF-42` IS ACTUALLY FIXED, AND THE SHAPE IS THE MOST
+  USEFUL THING IN THESE SEVEN RELEASES: A RAW POINTER COMPARED AFTER ITS OBJECT
+  WAS REUSED.** `closing_co` is an `ObjCoroutine *` compared by **identity**, and
+  `alg_coroutine_close` saves and restores it around the resume — so a cleanup
+  that *raises* during a close jumps past the restore and leaves it naming a
+  coroutine that is over. Harmless until that body is handed out again: the next
+  coroutine allocated at that address answers `closing_co == co`, and its first
+  `Yield` reports `A coroutine cannot yield while closing.` about a close that
+  finished before it existed. `obj_release` forgets the pointer now. ⚠️ **ANY
+  CACHE KEYED ON AN ADDRESS MUST BE DROPPED WHEN THE BLOCK IS RELEASED** — which
+  is exactly `D-3`, reported from this repository, one layer down: a cache of a
+  string's character count keyed on where its bytes were. **The same rule, twice,
+  three years of releases apart**, and the page now says so in the guarantee band.
+  - ⚠️ **MARKING WAS COMPLETE THE WHOLE TIME AND EVERY SIGN SAID OTHERWISE.**
+    Collecting at every safe point failed while never collecting passed, which
+    reads as *the rate is innocent, reachability is at fault* — and both
+    sessions working on it concluded reachability. What settled it was a checker
+    that asks, after marking and before sweeping, whether any live container
+    still names an unmarked object; across sequences, cells and instances it
+    answered **complete** on the failing run. ⚠️ **`ALG_POISON=1` hides this one
+    perfectly**, and for a reason worth keeping: poisoning withholds a released
+    *body*, and nothing here ever reads the body — the address is only ever
+    compared with another address. That is the second time poisoning has missed a
+    defect on this page for a reason of its own (the first was a dangling pointer
+    into the **stack**), so **`ALG_POISON` passing is not evidence of anything**.
+  - ⚠️ ⚠️ **A DEFECT WHOSE SYMPTOM MOVES WITH THE SCHEDULE CANNOT BE CLOSED BY A
+    GREEN RUN AT ONE SCHEDULE**, which is the rule to carry and the one this site
+    broke. v0.7.3 was closed on a green default; the library swept `--collect`
+    and found the fault intact. It is confirmed fixed across intervals 0, 1, 50,
+    300, 1000, 5000, 10000, 40000 and the default, with repetition. **Measured
+    here too** — see the sweep table under the virtual-threads entry below.
+  - **Every built-in call stopped allocating twenty-two heap cells.**
+    `CallBuiltin`'s `Coroutine` arm declared a nested procedure capturing one
+    local, and boxing is decided per **frame** and conservatively [FUN-009], so
+    the whole frame boxed on every call of every built-in. ⚠️ **ANY NESTED
+    SUBPROGRAM IN A HOT MACHINE FUNCTION DOES THIS** — the emitter cannot know
+    which locals a nested body reads without a free-variable analysis, so it
+    boxes them all: right where the frame is cold, bad in the dispatch path.
+  - **The safe point moved off the top of every instruction** into the nine arms
+    that can come round again — `OP_LOOP`, `OP_RETURN`, `OP_LONG` and the six
+    call forms, `OP_JUMP` only going forward. 1.4% on `Fib (27)` was 4.5% here
+    and **6%** on `prism`. ⚠️ **That placement could not ship until the pointer
+    was fixed**: with the fault live, the sparser placement moved the shipped
+    default *into* a failing band — green on one consumer's workload and red on
+    another's, from one change. **While a reachability fault is open, every
+    change to when collections happen is a lottery over which programs break.**
+- ⚠️ ⚠️ **v0.7.5 HANDS COLLECTION OVER TO THE MACHINE'S OWN POLICY, AND THE
+  FINDING IS THAT A KNOB WAS CONNECTED TO NOTHING FOR SEVERAL RELEASES.**
+  `algvm` states a policy — `--collect N`, every N instructions, 2,000,000 by
+  default — and ran a **second** one underneath it, because the machine is
+  itself a compiled Algol-24 program whose emitted safe points fired at
+  `ALG_COLLECT_EVERY`'s default of 100,000 loop iterations. Four fifths of its
+  collections came from the knob that was not its own. `alg_own_collection` hands
+  it over, and `vm/run.a24` calls it where the policy is already stated; an
+  explicit `ALG_COLLECT_EVERY` still overrides and restores the old profile.
+  - ⚠️ **`--collect 0` TURNS COLLECTION OFF NOW, WHICH `vm/run.a24` HAD CLAIMED
+    FOR SEVERAL RELEASES AND DID NOT DO.** Measured here on the generator:
+    v0.7.3 reads **28 MB** at `--collect 0`, the same as its default and the same
+    as every other setting; v0.7.5 reads **197 MB**, with `--collect 200000` at
+    **30** against the default's 40. **The whole range of that knob used to move
+    the number by nothing.** It is the obvious instrument for asking whether the
+    collector is involved in a fault at all — it was reached for during the
+    `DEF-42` hunt and it answered a question about a different collector.
+  - ⚠️ **SO: `--collect` IS NOW TRUSTWORTHY AND `ALG_COLLECT_EVERY` IS THE ONE TO
+    LEAVE ALONE.** The note further up about reaching for `ALG_COLLECT_EVERY`
+    when the suspect is the collector of the processor you are *running* still
+    holds for a compiled program; for `algvm` specifically, `--collect` is now
+    the knob that means what it says.
+  - ⚠️ **WHAT THE KNOB BUYS DEPENDS ON THE WORKLOAD and this generator is the
+    favourable case**, because it discards its ASTs and its strings, so
+    collecting more often reclaims more. A program whose peak is **live** data
+    does not answer the knob at all — `prism` reads 319 MB at 2,000,000 and 358
+    at 500,000, flat-to-noisy while the time climbs 19%. An instruction count
+    cannot control a heap whose size is what the program is holding.
+  - ⚠️ **AND THE HAND-OVER IS SAID AT THE RUN AND NOT AT START-UP**, because the
+    two drivers covered different work: the loop tick is what collects while a
+    program is being **compiled**, where the machine's instruction interval does
+    not apply at all. Handing over earlier would have traded one regression for
+    another.
 - ⚠️ **VIRTUAL THREADS ARE LEVEL 2 AND THEY ARE BUILT — the site under-reported
   this for a release and the user is who caught it.** `algol24-library`'s
   `threads` shipped in the library's 0.4.0, pinned alongside v0.7.2, and the
@@ -1465,6 +1658,28 @@ Beyond the language reference, what bites when writing the generator:
     schedule as much as about a program**, which is the one lesson here worth
     more than the release it came from — and the reason to re-measure a claim
     that two sources agree on only if you have not read both.
+
+    ⚠️ ⚠️ **AND THEN THIS FILE AND THE PAGE BOTH MADE THAT EXACT MISTAKE ONE
+    RELEASE LATER, WHICH IS WHY THE LESSON NEEDED WRITING TWICE.** The right-hand
+    column above is **10 of 10 at one schedule** — the default the machine ships
+    with. `DEF-42` was still open at v0.7.3; only the cause named for it was
+    closed. Swept across `--collect` settings, three runs apiece, measured here:
+
+    | `--collect` | 0 | 1 | 50 | 1000 | 40000 |
+    | --- | --- | --- | --- | --- | --- |
+    | v0.7.3's machine | 3/3 | **0/3** | **0/3** | **0/3** | 3/3 |
+    | v0.7.4's machine | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+    | v0.7.5's machine | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+
+    ⚠️ **Note which two settings were green at v0.7.3 and why neither counted.**
+    40000 is near the shipped default, which is the band the fault happened to
+    sit clear of. And `--collect 0` was the flag that did nothing at all until
+    v0.7.5 — so the one setting that looks like *collection off* was in fact
+    the default a second time. **Two green readings, one of them from an
+    instrument that was not connected.** ⚠️ **SO: ON ANY CLAIM THAT A SUITE IS
+    GREEN ON THE MACHINE, SWEEP `--collect` BEFORE WRITING IT DOWN.** One line,
+    and it is the difference between this claim and the last two versions of it:
+    `for n in 0 1 50 1000 40000; do algvm --collect $n --test threads.a24; done`.
 - ⚠️ **`finally` IS A KEYWORD AS OF v0.6.0, which is why the minor moved** —
   `[STM-025]`, and the first keyword taken since the bitwise operators.
   `LEX-010` is 45 words now. A `try` may carry one with or without handlers,

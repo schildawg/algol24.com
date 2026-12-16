@@ -86,7 +86,7 @@ text for the Reference and Opcodes pages. One pinned commit, so the
 documentation on the site cannot drift from the compiler that generated it.
 
 ⚠️ **There are TWO submodules now, pinned to two different releases.**
-`vendor/algol24-library` is at **v0.4.1** where the compiler is at **v0.7.5**,
+`vendor/algol24-library` is at **v0.5.0** where the compiler is at **v0.8.5**,
 and that is not drift: the library is a *user* of the language rather than part
 of it, with its own repository and its own releases. Its `REFERENCE.md` is the
 source of the Library page, on the same terms — the page describes a library
@@ -149,7 +149,7 @@ release actually means for this site. `finished/PLAN-0.2.4.md` there carries
 the root cause of every defect that release closed.
 
 ⚠️ **Pin to a release tag, because a pin can vanish.** The submodules track
-`v0.7.5` and the library's `v0.4.1`. An earlier pin, `01b2778`, was rewritten
+`v0.8.5` and the library's `v0.5.0`. An earlier pin, `01b2778`, was rewritten
 out of the compiler repository's history, and from then on `actions/checkout` failed with
 `upload-pack: not our ref` before a single build step ran — a green local tree
 and a red CI, for a reason that has nothing to do with the site. A tag does not
@@ -365,6 +365,15 @@ Three more things that are only visible by reading several files at once:
     v0.6.0 block for the wholesale end. The 42,395 has now held across three
     bumps and must still be re-derived rather than assumed — it is one `for … in`
     change away from moving.
+    ⚠️ **AND v0.8.5 IS ONE BYTE FROM v0.7.5, EIGHT RELEASES APART.** Re-derived
+    at v0.8.5: v0.8.4's image differs in one byte (`17 64 65`), v0.7.5's in one
+    (the minor digit), and v0.6.0's still in **42,395** — carriers, `Handoff`
+    and `carrier var` moved nothing the emitter writes for this generator. ⚠️
+    **The image is 49,903 bytes now, not 49,899, and the emitter is not why**:
+    every image here is emitted from the CURRENT tree, and library 0.5.0's
+    `strings` gained casts (L-7), so the size is a property of the source as
+    much as of the release. Compare images emitted from one tree, never a size
+    against a size recorded at another bump.
   - ⚠️ **`--test` IS A SECOND IMAGE.** `--test` changes what gets compiled, so
     `--emit --test` writes its own file; `gen/Main.a24`'s 124 tests run from
     one, and asking either image for the other mode is refused by name.
@@ -408,8 +417,8 @@ the renderer at a new document and hoping is how headings vanish silently.
 | | groups | entries | links | rule citations |
 | --- | --- | --- | --- | --- |
 | `spec/ALGOL-24.md` | `##` chapters | `###` sections | 0 | declares them |
-| `vm/REFERENCE.md` | `#` (19) | `##` (80 opcodes) | 0 | 68 of the spec's |
-| library `REFERENCE.md` | none | `##` (156) | **855** | 3 of the spec's |
+| `vm/REFERENCE.md` | `#` (19) | `##` (85 headings, 82 opcodes) | 0 | 71 of the spec's |
+| library `REFERENCE.md` | none | `##` (165) | **855** at 0.4.1 | 4 of the spec's |
 
 - `ContentsOf(Lines, Group, Entry)` takes the levels. `Contents` keeps the
   specification's 2-and-3 for the tests. Read as 2-and-3, the opcode reference
@@ -467,7 +476,8 @@ wrong.** `RuleCount` in `Main.a24` counts `**[XXX-000]**` openers in the spec �
 but **000 is reserved in every namespace** for the format illustration in §1.3
 and is never a real rule, so the count was one too high from the start. Nothing
 disagreed until v0.1.3 shipped `spec/spec.sh`, which excludes it and is the
-authority. The two now agree at **310** — v0.7.0 added `[RT-037]`–`[RT-039]`
+authority. The two now agree at **312** — v0.8.0 added `[VAR-019]` for
+`carrier var` and `[RT-040]` for `Handoff`; v0.7.0 added `[RT-037]`–`[RT-039]`
 for the coroutine built-ins and `[TYP-018]` for the lazy walk, and v0.6.0 added
 `[STM-025]` for
 `finally` and `[STM-026]` for where a raise reaches, and the page picked both
@@ -482,19 +492,19 @@ drift from the page a reader is looking at.
 ⚠️ **EVERYTHING ELSE ON THE PAGE IS A LITERAL, and this is the whole list.**
 Re-measure every one of them on a bump, each from the harness that owns it:
 
-| figure | at v0.7.5 | from |
+| figure | at v0.8.5 | from |
 | --- | --- | --- |
 | unit tests | 252 | `./test.sh` in the compiler repo |
-| cases in the corpus | 329 | `./conform.sh` — *the language: N passed* |
+| cases in the corpus | 333 | `./conform.sh` — *the language: N passed* |
 | machine's own tests | 149 | `./test.sh vm/Vm.a24` (140) **plus `Image.a24`'s own 9** |
-| cases on the machine | 329 | `./vm/conform.sh` — identical **plus** FFI-interpreter |
-| image gate | 258 and 71 | `./vm/image.sh` — identical to the compile, refused before emitting |
+| cases on the machine | 333 (328 + 5) | `./vm/conform.sh` — identical **plus** FFI-interpreter |
+| image gate | 260 and 73 | `./vm/image.sh` — identical to the compile, refused before emitting |
 | defects swept | 27 | `./defects.sh` — *N reproducing, N fixed, of N checked* |
 | library units | 12 | the Status table in the library's `CLAUDE.md` |
-| library tests | 622 | the Status table's Tests column, summed — **not** `./test.sh`'s lines |
-| reference examples | 127 | the same run's `reference:` line |
+| library tests | 646 | the Status table's Tests column, summed — **not** `./test.sh`'s lines |
+| reference examples | 130 | the same run's `reference:` line |
 | generator lines | 2,374 | `wc -l gen/*.a24` |
-| Markdown lines read | 34,000 | the three source documents, `wc -l` (34,323) |
+| Markdown lines read | 34,000 | the three source documents, `wc -l` (34,685) |
 | the three timings and two RSS figures | see the table below | one sitting, never mixed |
 
 ⚠️ **THE MACHINE'S TEST COUNT IS NOW A SUM TOO, and the old root cannot see the
@@ -795,17 +805,48 @@ it would be a fifth way of running the same 124 tests for about a second —
 worth considering, not yet decided.
 
 **There are three processors now, and the generator agrees with itself under
-all of them.** Measured on this machine at v0.7.5, building all four pages —
+all of them.** Measured on this machine at v0.8.5, building all four pages —
 time, and peak resident memory against the same run under v0.2.5, before text
 became collectable:
 
 | | time | peak RSS | RSS at v0.2.5 |
 | --- | --- | --- | --- |
-| compiled to C | **0.23s** | **45 MB** | 84 MB |
-| bytecode, `algvm gen/Main.a24` | **5.09s** | **40 MB** | 321 MB |
-| bytecode, from an image | **4.84s** | 35 MB | |
-| bytecode, `--algol-loop` | **7.69s** | 40 MB | |
-| tree-walking, `algc gen/Main.a24` | **60.6s** | **487–622 MB** | 1302 MB |
+| compiled to C | **0.21s** | **45 MB** (44.7–47.2) | 84 MB |
+| bytecode, `algvm gen/Main.a24` | **6.90s** | **66 MB** (65.6–66.8) | 321 MB |
+| bytecode, from an image | **6.65s** | 59 MB | |
+| bytecode, `--algol-loop` | **10.04s** | 67 MB | |
+| tree-walking, `algc gen/Main.a24` | **64.9s** | **1,099 MB** (1098.5–1100.2) | 1302 MB |
+
+⚠️ ⚠️ **CARRIERS COST THIS GENERATOR 39% ON THE MACHINE AND DOUBLED TWO PEAKS,
+AND NO RELEASE NOTE SAYS SO.** Measured at v0.8.5 against worktree builds of
+every tag in between, interleaved, three runs each, one sitting:
+
+| machine | time | peak |
+| --- | --- | --- |
+| v0.7.5 | 5.1s | 40 MB |
+| v0.7.6 — primitives, switch OFF | 5.0s | **65 MB** |
+| v0.7.7 — `ALG_CARRIERS` on in the shipped build | **6.0s** | 66 MB |
+| v0.8.0 — 26 `carrier var`s in `vm/Vm.a24` | **6.8s** | 66 MB |
+| v0.8.4 / v0.8.5 | 7.1s | 66 MB |
+
+So **time** is the switch (+20%) and `carrier var` (+14%, where the release
+measured ~7% on `Fib (27)`), and **memory** is v0.7.6 with the switch off —
+which also took the tree walker from 628 MB to **1,099**, steady to the
+megabyte across five runs (v0.7.6's `algc` reads 1098.4, a `CARRIERS=0` build
+of v0.8.5's reads 1098.5). v0.7.6's notes measured a program without carriers
+for TIME and it really did not move. `--collect` still moves the machine's peak
+(v0.8.5: 56 MB at 200,000 and 46 at 20,000, against 31 and 26 on v0.7.5), so
+the policy is connected and the floor under it is higher. **Mechanism unknown,
+and the page says so rather than offering one. Reported upstream? No.**
+⚠️ **AND A MACHINE BUILT WITH `CARRIER_CFLAGS=" "` FAILS THIS GENERATOR** —
+`Uncaught: Subscript target should be an ordinal. at gen/Main.a24:84`, exit 70,
+where a trivial program runs. `vm/build.sh` says carriers are not a switch on
+the machine, so this may be an unsupported configuration rather than a defect;
+it is also the only way to price carriers on the machine, which is why it was
+tried. Not reported upstream either.
+⚠️ **The 34,685-line input grew 1% across this bump**, so none of the above is
+input. The table below this one is history from before carriers; read the one
+above for anything after v0.7.5.
 
 ⚠️ ⚠️ **THE MACHINE'S PEAK HALVED AT v0.7.3 AND HAS NOW GIVEN A THIRD OF IT
 BACK, AND `--algol-loop` IS WHAT SEPARATES THE TWO CAUSES.** v0.7.3 gave the
@@ -1037,8 +1078,8 @@ the ~13% claimed) and buys the memory column above: a String used to come from
 an arena that never freed, so every `Str` and every `+` was permanent.
 
 `--algol-loop` turns off the hand-written C dispatch loop v0.2.5 introduced, so
-the pair above measures it: **1.51×** here at v0.7.5, against the 1.51× v0.2.5
-claims. Worth keeping as an independent check of someone else's headline
+the pair above measures it: **1.46×** here at v0.8.5 (10.04s against 6.90; it was **1.51×** at v0.7.5, against the 1.51× v0.2.5
+claims). Worth keeping as an independent check of someone else's headline
 figure — and note it moves whenever the C loop gains or loses work. It read
 1.62× at v0.7.2, fell to **1.49** at v0.7.3 because that release put a safe
 point in the C loop and none in the Algol-24 one, which already had it, and came
@@ -1074,7 +1115,7 @@ tell. Measured at v0.7.5 on this generator, alone and `ALG_TEXT_CHECK=1`:
 
 **It still passes and it is still worth running** — identical output, and the
 lowest peak anything here produces, which is what collecting constantly ought to
-look like. ⚠️ **Budget two and a half minutes for it and do not read a quick one
+look like. At v0.8.5 it reads **143.8s and 25.0 MB**, still identical output. ⚠️ **Budget two and a half minutes for it and do not read a quick one
 as a pass**: if `--collect 100` comes back in five seconds, the flag is being
 ignored, which is the state this project shipped in for five releases.
 
@@ -1117,20 +1158,22 @@ paste <(grep -o 'class="band tint"\|class="band"' templates/index.html) \
       <(grep -o '<p class="eyebrow">[^<]*' templates/index.html | sed 's/.*>//')
 ```
 
-There are **thirteen** bands, in this order, starting tinted and alternating:
+There are **fourteen** bands, in this order, starting tinted and alternating:
 Install, The platforms, The build, The language, The capability, The extension,
-The reflection, **The concurrency**, The machine, The library, The guarantee,
-The name, Provenance. ⚠️ **v0.7.2's band went in at position 8 and flipped all
-five below it** — machine, library, guarantee, name, provenance — which is the
-third time a band has been inserted above the bottom of the page. Paste the two
+The reflection, The concurrency, **The carriers**, The machine, The library, The
+guarantee, The name, Provenance. ⚠️ **v0.7.2's band went in at position 8 and
+flipped all five below it, and v0.8.5's went in at position 9 and flipped the
+same five back** — machine, library, guarantee, name, provenance — which is the
+fourth time a band has been inserted above the bottom of the page. Paste the two
 greps above and read the pairs before committing; the design diff cannot see a
 tint.
 
 ⚠️ **The nav holds six links and only two of them are bands** — Install and
-Tour. So the reflection band, the platforms band and now **the coroutines band**
-are reachable by anchor (`/#reflection`, `/#platforms`, `/#coroutines` — the id stayed when
-the eyebrow became *The concurrency* at v0.7.3, as it has for four other bands)
-and from
+Tour. So the reflection band, the platforms band, **the coroutines band** and
+now **the carriers band** are reachable by anchor (`/#reflection`, `/#platforms`,
+`/#coroutines`, `/#carriers` — the coroutines id stayed when the eyebrow became
+*The concurrency* at v0.7.3, as it has for four other bands; the concurrency band
+links `#carriers` in its own prose) and from
 the prose around them, but not from the bar; the reflection band took a direct
 question to find.
 
@@ -1436,7 +1479,14 @@ Beyond the language reference, what bites when writing the generator:
     344 at v0.7.3 and 350 at v0.7.2 (upstream reads 339 on its own machine); and
     the new `for … in` cursor at four million passes over a List, **4.42s against
     3.77s** interleaved, which is 1.17× against the 1.15× upstream claims — it
-    read 1.14× at v0.7.3, so re-derive it rather than quoting either. ⚠️ **Every one
+    read 1.14× at v0.7.3, so re-derive it rather than quoting either. ⚠️ **AT v0.8.5: one line
+    reads 36.0 / 3.6 / 4.1 MB on v0.6.0 / v0.7.5 / v0.8.5, ten thousand
+    coroutines 341 MB, and the walk 4.51s (v0.6.0) / 3.80s (v0.7.5) /
+    **5.12s (v0.8.5)** — the walk's gain survives and the machine's carrier cost
+    buries it, so the page now quotes all three tags.** The programs are
+    re-creatable in four lines each: `WriteLn` once; 10,000 `Coroutine (Body)`
+    each resumed once and held; 4,000 passes of `for var X in L` over a
+    1,000-element List. The walk one reproduced v0.7.5's 3.77–3.80 exactly. ⚠️ **Every one
     of these wants re-deriving rather than carrying forward**, the 10k figure
     having moved 6 MB on a release that touched neither coroutines nor the loop.
 - ⚠️ **v0.6.1 LOCATED THE RESOLVER, AND THE REASON NOTHING CAUGHT IT IS THE
@@ -1680,6 +1730,59 @@ Beyond the language reference, what bites when writing the generator:
     GREEN ON THE MACHINE, SWEEP `--collect` BEFORE WRITING IT DOWN.** One line,
     and it is the difference between this claim and the last two versions of it:
     `for n in 0 1 50 1000 40000; do algvm --collect $n --test threads.a24; done`.
+- ⚠️ ⚠️ **CARRIERS ARE LEVEL 3, BUILT ACROSS v0.7.6–v0.8.5 AND LIBRARY 0.5.0,
+  AND THEY HAVE A BAND OF THEIR OWN (`#carriers`, *The carriers*).** The
+  concurrency band was split at v0.8.5 rather than grown, because level 3's
+  faults look nothing like a coroutine's — they are races, and the instrument
+  that finds them is ThreadSanitizer rather than a repeated run. What is where:
+  - **The core accepts a carrier and the library makes one.**
+    `alg_carrier_enter` takes no thread, it registers the caller; creating an OS
+    thread is a shim's job. v0.7.6 is the primitives (enter, leave, blocking,
+    interlocked add/read/swap) and **ran no guest code at all**; v0.7.7 turned
+    `ALG_CARRIERS` on in the shipped binaries — v0.7.6's installed `algc` handed
+    out roster slots while every carrier shared one record, *found by the
+    installed binary and by none of fourteen gates*.
+  - **v0.8.0 moved the minor twice over**: `Handoff (Work)` [RT-040] parks a
+    callable and answers a never-0 Integer handle from a table that is a
+    collector root; `carrier var X` [VAR-019] is a per-carrier copy of a
+    top-level variable. ⚠️ **`carrier` is NOT a keyword** — context-sensitive,
+    like `extension`, so `LEX-010` is still 45 and the page leaves it uncolored.
+    ⚠️ **An initializer runs on one carrier**: every other carrier's copy is nil.
+  - ⚠️ **THE SPEC SAYS THE MACHINE KEEPS EIGHTEEN `carrier var`s AND IT KEEPS
+    TWENTY-SIX** — `grep -c '^carrier var' vm/Vm.a24` at v0.8.5. Eighteen was
+    the coroutine list; the eight *registers* were added when main's List read
+    `<fn MainHolds>`, and v0.8.0's release notes say 26. `[VAR-019]`'s prose was
+    not updated. **Not reported upstream.** The page says 26, measured.
+  - **The public surface is the library's `Offload (Body) : Job`**, an
+    `extension`, plus `Job.Finished`/`WaitFor`/`Failure` and
+    `CarriersAvailable ()`. The tree walker answers False **by decision** and
+    runs the body on the caller, so a program is correct on all three; the
+    answer is settled by running a do-nothing body on a real carrier.
+  - ⚠️ **VIRTUAL THREADS DO NOT RUN ON CARRIERS YET.** `Spawn` and `Thread` stay
+    on one; the wiring and per-thread-refusable migration are what level 3
+    still owes, per the library's `NOTES-THREADS.md`. Do not let the page imply
+    `Thread` reaches a second core.
+  - ⚠️ **Only integers cross carriers**: a read-modify-write on a guest global
+    lost one update in twelve, so the library's queue holds handles in C and a
+    job writes only what it owns. `graph`, `crt`, `sound` and `random` must not
+    be offloaded; `Spawn`/`Synchronize`/`Queue` inside an offloaded body
+    *appear to work* and corrupt the scheduler.
+  - **The page's short-circuit block is re-derivable and was derived here.**
+    Two `Offload`ed jobs, fifty million rounds of `Left < 10 and 1 < 10` each,
+    one with Left 100 and one with 5, compiled with `-DALG_CARRIERS` against
+    the bundled `libthreadsffi.so`: **v0.8.4 answered 304, 1209 and 1253 wrong;
+    v0.8.5 answered 0, 0, 0.** The before needs v0.8.4's own `algc --compile`
+    from a worktree, since `--compile` copies its own `algol.c`. ⚠️ **It needs a
+    DIFFERENT left operand on each carrier** — both writing `false` into the
+    shared slot cannot make anything wrong, which is why the obvious probe reads
+    0 on the broken release.
+  - **Run every carrier claim under the installed formulae**, which is what
+    v0.8.5's notes did and what the page says it did: `algvm` and a compiled
+    program with `-DALG_FFI -DALG_CARRIERS -lffi -lm -lpthread` and the
+    bundled shim copied beside the binary. ⚠️ **Never leave a copy of
+    `threads.a24` or a `lib*ffi.so` in a scratch directory** — `uses` and
+    [FUN-017] both look beside the file first, and the library has bitten
+    itself with that three times.
 - ⚠️ **`finally` IS A KEYWORD AS OF v0.6.0, which is why the minor moved** —
   `[STM-025]`, and the first keyword taken since the bitwise operators.
   `LEX-010` is 45 words now. A `try` may carry one with or without handlers,

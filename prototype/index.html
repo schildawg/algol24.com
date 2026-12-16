@@ -1092,25 +1092,25 @@ done: true</span></pre>
          changes no working program. Where a class declares <code>Elements</code> as
          well, <code>Elements</code> wins and the snapshot it already meant is
          untouched.</p>
-      <p><strong>Nothing runs in parallel, and that is the whole reason none of this
-         costs a program that does not use it.</strong> One execution runs at a time
-         and gives way where the program says so. These three built-ins are level 1 of
-         three, and <strong>level 2 is built as well</strong>: virtual threads, in the
-         library's <code>threads</code> unit, pinned alongside the compiler and
-         installed by both formulae. Only level 3 is unbuilt — carriers of the
-         operating system's, designed and priced at about 15% on a call-heavy program,
-         because every piece of the runtime's process-wide state would have to become
-         thread-local, including one word that generated code reads and writes
-         inline.</p>
+      <p><strong>Nothing in this band runs in parallel, and that is the whole reason
+         none of it costs a program that does not use it.</strong> One execution runs
+         at a time and gives way where the program says so. These three built-ins are
+         level 1 of three, and <strong>level 2 is built over them</strong>: virtual
+         threads, in the library's <code>threads</code> unit, pinned alongside the
+         compiler and installed by both formulae. Level 3 — carriers of the operating
+         system's, and a second core — is built as well, and has
+         <a href="#carriers">a band of its own</a> below, because it is the one level
+         whose faults look nothing like these.</p>
       <p>Which of the three does what is worth saying plainly, because only the last
          adds anything the language cannot already express. Level 1 retires a
          hand-written time slicer. Level 2 is the <em>shape</em> — Free Pascal's
          <code>TThread</code>, named as this language names things — so that a
-         program written against it today runs unchanged when carriers arrive. Level 3
-         is the one that buys a second core. And a scheduler is an ordinary program,
-         so it belongs in the library rather than the runtime: 1,926 lines of Algol-24
-         there reach <strong>one</strong> foreign function, a nap, which is the only
-         thing on the whole surface the language cannot say for itself.</p>
+         program written against it runs unchanged on the day its threads can move
+         between carriers, which is not yet. Level 3 is the one that buys a second
+         core. And a scheduler is an ordinary program, so it belongs in the library
+         rather than the runtime: when the unit shipped, 1,926 lines of Algol-24 there
+         reached <strong>one</strong> foreign function, a nap, which was the only
+         thing on the whole surface the language could not say for itself.</p>
 <pre><span class="kw">uses</span> threads;
 
 <span class="kw">var</span> Log := <span class="str">''</span>;
@@ -1171,14 +1171,19 @@ main can take it: true</span></pre>
 <pre>$ /usr/bin/time -l algvm oneline.a24     <span class="com"># v0.6.0</span>
 <span class="out">36.0 MB maximum resident</span>
 $ /usr/bin/time -l algvm oneline.a24     <span class="com"># v0.7.5</span>
-<span class="out"> 3.5 MB maximum resident</span></pre>
-      <p>Ten thousand suspended coroutines hold <strong>342 MB</strong> here, where one
-         release ago there was nothing to suspend. And the loop that walks them got
-         quicker on the way past: <code>for … in</code> asks a sequence for its
-         count directly where it used to look up a member named <code>Length</code>
-         once an iteration. Four million passes over a List read <strong>4.42s at
-         v0.6.0 against 3.77s now</strong>, interleaved — about 1.17&times;, which
-         was not the point of the change and is worth knowing anyway.</p>
+<span class="out"> 3.6 MB maximum resident</span>
+$ /usr/bin/time -l algvm oneline.a24     <span class="com"># v0.8.5</span>
+<span class="out"> 4.1 MB maximum resident</span></pre>
+      <p>Ten thousand suspended coroutines hold <strong>341 MB</strong> here, where
+         v0.6.0 had nothing to suspend. And the loop that walks them got quicker on the
+         way past: <code>for … in</code> asks a sequence for its count directly where
+         it used to look up a member named <code>Length</code> once an iteration.
+         Four million passes over a List read <strong>4.51s at v0.6.0 against 3.80s at
+         v0.7.5</strong>, interleaved — about 1.19&times;, which was not the point of
+         the change. <strong>On v0.8.5 the same program reads 5.12s</strong>, slower
+         than either, because the machine underneath every loop paid for carriers in
+         between — the subject of the next band. A speed-up quoted without the
+         release it was measured on is a figure waiting to be contradicted.</p>
       <p>Giving way means setting one execution's stack aside and taking up another's,
          which is hand-written assembly per calling convention — AArch64, x86-64
          SysV and Microsoft x64 — so <strong>every platform this ships on has
@@ -1201,6 +1206,185 @@ $ /usr/bin/time -l algvm oneline.a24     <span class="com"># v0.7.5</span>
   </div>
 
   <div class="band tint">
+    <div class="wrap claim" id="carriers">
+      <p class="eyebrow">The carriers</p>
+      <h2>A second core, and the same answer.</h2>
+      <div class="rule"></div>
+      <p>Level 3 is built. A <strong>carrier</strong> is a thread of the operating
+         system's running guest Algol-24, and it took six compiler releases, v0.7.6
+         to v0.8.5, and one library release, v0.5.0, to arrive. The division of the
+         work is the same rule that put the scheduler in the library: <strong>the
+         library makes a carrier and the core accepts one.</strong> Creating a thread
+         is something a few lines of C beside a unit can do, so the core does not;
+         giving that thread a record the collector can reach — its own roots, frames,
+         arena block, free lists and text heap — is something nobody outside the
+         runtime can do, so the core must. Registering takes no thread at all: it
+         registers whichever thread calls it.</p>
+      <p>The language gained two things for it in v0.8.0, which is why the minor
+         moved. <code>Handoff (Work)</code> parks anything callable and answers an
+         opaque Integer handle — never 0, so a cell holding none cannot name the first
+         thing parked. The table behind it is a collector root, because a parked body
+         is reachable from no variable at all: the only thing holding it is an integer
+         inside a shim. And <code>carrier var X</code> gives each carrier its own copy
+         of a module-level variable. <code>carrier</code> is recognized by the
+         <code>var</code> that follows it rather than reserved, so the language still
+         has forty-five keywords, and the block below leaves it uncolored for the
+         same reason it leaves <code>extension</code> plain.</p>
+<pre>carrier <span class="kw">var</span> Depth := <span class="num">0</span>;      <span class="com">// one copy per carrier</span>
+<span class="kw">var</span> carrier := <span class="num">8</span>;            <span class="com">// and still an ordinary name</span></pre>
+      <p>Its users are execution engines rather than programs. The machine keeps
+         <strong>twenty-six</strong> of its own globals that way — its value stack,
+         frames and handler records, and a second set nobody had counted until a
+         carrier ran: its registers, invisible while only one execution ever ran at a
+         time, until a List on the main carrier came back reading
+         <code>&lt;fn MainHolds&gt;</code>. That is the cost a program on the machine
+         pays whether it uses a carrier or not, and it is measured below rather than
+         taken from the release. <strong>An initializer runs on one carrier</strong>,
+         so every other carrier's copy starts nil — and a loop guarded by
+         <code>carrier var Live := True;</code> runs no iterations on any other
+         carrier and reports success.</p>
+      <p>A program writes none of that. It writes <code>Offload</code>, from the
+         library's <code>threads</code>, which hands a body to a pool of carriers and
+         answers a <code>Job</code> at once:</p>
+<pre><span class="kw">uses</span> threads;
+
+<span class="kw">class</span> Slice;
+<span class="kw">var</span>
+    From : Integer;
+    Total : Integer;
+<span class="kw">begin</span>
+    <span class="kw">constructor</span> <span class="fn">Init</span> (From : Integer);
+    <span class="kw">begin</span>
+        <span class="kw">this</span>.From := From;
+        <span class="kw">this</span>.Total := <span class="num">0</span>;
+    <span class="kw">end</span>
+
+    <span class="kw">procedure</span> <span class="fn">Run</span> ();
+    <span class="kw">begin</span>
+        <span class="kw">var</span> Sum := <span class="num">0</span>;
+
+        <span class="kw">for</span> <span class="kw">var</span> I := <span class="kw">this</span>.From; I &lt; <span class="kw">this</span>.From + <span class="num">500000</span>; I := I + <span class="num">1</span> <span class="kw">do</span>
+            Sum := Sum + I;
+
+        <span class="kw">this</span>.Total := Sum;
+    <span class="kw">end</span>
+<span class="kw">end</span>
+
+<span class="kw">var</span> Slices := [<span class="fn">Slice</span> (<span class="num">0</span>), <span class="fn">Slice</span> (<span class="num">500000</span>), <span class="fn">Slice</span> (<span class="num">1000000</span>), <span class="fn">Slice</span> (<span class="num">1500000</span>)];
+<span class="kw">var</span> Jobs := [];
+
+<span class="kw">for</span> <span class="kw">var</span> S <span class="kw">in</span> Slices <span class="kw">do</span> Jobs.<span class="fn">Add</span> (S.Run.<span class="fn">Offload</span> ());
+<span class="kw">for</span> <span class="kw">var</span> J <span class="kw">in</span> Jobs <span class="kw">do</span> J.<span class="fn">WaitFor</span> (<span class="num">60000</span>);
+
+<span class="kw">var</span> Sum := <span class="num">0</span>;
+<span class="kw">for</span> <span class="kw">var</span> S <span class="kw">in</span> Slices <span class="kw">do</span> Sum := Sum + S.Total;
+
+<span class="fn">WriteLn</span> (<span class="str">'on carriers: '</span>, <span class="fn">CarriersAvailable</span> ());
+<span class="fn">WriteLn</span> (<span class="str">'the sum:     '</span>, Sum);</pre>
+<pre>$ algc slices.a24               <span class="com"># the tree walker</span>
+<span class="out">on carriers: false
+the sum:     1999999000000</span>
+$ algvm slices.a24              <span class="com"># the machine</span>
+<span class="out">on carriers: true
+the sum:     1999999000000</span>
+$ ./slices                      <span class="com"># compiled, with -DALG_CARRIERS</span>
+<span class="out">on carriers: true
+the sum:     1999999000000</span></pre>
+      <p><strong>The first line of each is what makes the second worth reading.</strong>
+         Three identical sums prove nothing if every run quietly fell back to the
+         calling execution; two of these three really did hand the work to other
+         cores, and the answer did not move. That is the whole of what
+         <code>Offload</code> promises — a program is correct whether or not a
+         carrier took its work — and it is why <code>CarriersAvailable</code> exists
+         only for a program that would slice its work differently, and settles its
+         answer by running a body that does nothing on a real carrier rather than by
+         asking whether one could. The tree walker answers false by decision: it keeps
+         one environment per interpreter, and making that per carrier as well is
+         about eighty-five sites in the processor everything else is measured
+         against.</p>
+      <p>On the machine the four slices take <strong>1.26s against 2.71s</strong> run
+         one after another, measured here — 2.15&times; on four carriers, not four,
+         because a collection still stops every carrier and marks on one of them. And
+         having carriers at all is paid for by every program the machine runs, carrier
+         or not. This site's generator, interleaved five ways, three runs each:</p>
+<pre>$ algvm gen/Main.a24    <span class="com"># five builds of the machine, one sitting</span>
+<span class="out">v0.7.5    5.1s
+v0.7.6    5.0s     the primitives, with the switch off
+v0.7.7    6.0s     the switch on in the binaries that ship
+v0.8.0    6.8s     twenty-six globals per carrier
+v0.8.5    7.1s</span></pre>
+      <p>That is <strong>39% on a program that never starts a carrier</strong>. The
+         release measured its own share of it, the twenty-six, at about 7% on a
+         recursive <code>Fib</code>; the same step reads 14% here, and the largest
+         step is the one no release priced at all — turning carriers on in the
+         shipped build, after v0.7.6 had measured them costing nothing with the switch
+         off. Both are measurements of a real program, and neither is the other's
+         number, which is why this page has quoted only its own figures for the
+         machine's speed since v0.2.3.</p>
+      <p>What it does not do yet, said here rather than left to be found.
+         <strong>Virtual threads do not move onto carriers</strong>: <code>Spawn</code>
+         and <code>Thread</code> still run on one, and the wiring that would let them —
+         migration, refusable per thread — is what level 3 still owes. <strong>Only
+         integers cross between carriers</strong>: twelve jobs adding into one module
+         variable across four carriers landed as eleven, because a read, an add and a
+         write are three steps and nothing makes them one, so a job writes only what it
+         owns and the total is taken afterwards, as above. <code>graph</code>,
+         <code>crt</code>, <code>sound</code> and <code>random</code> keep state that
+         cannot leave one carrier and must not be offloaded, and nothing can check
+         that. And an offloaded body may <code>Sleep</code>, take a
+         <code>CriticalSection</code> or wait on a <code>Gate</code> — those nap
+         rather than give way — but not <code>Spawn</code>, <code>Synchronize</code>
+         or <code>Queue</code>, which reach the scheduler's own collections and
+         <em>appear to work</em>.</p>
+      <p><strong>Three defects stood between a pool and a right answer, and the
+         worst gave no sign at all.</strong> <code>and</code> and <code>or</code>
+         yield an operand, and the C back end held the left one in a numbered slot so
+         it is evaluated once — a file-scope <code>static</code>, correct for as long
+         as there was one execution. Two carriers evaluating the same
+         <code>and</code> wrote one cell, and the one that short-circuits reads that
+         cell for its answer. Two jobs here, one whose left side is false and one
+         whose left side is true, fifty million rounds each:</p>
+<pre>$ for i in 1 2 3; do ./shortcut; done    <span class="com"># v0.8.4, compiled with carriers</span>
+<span class="out">wrong answers: 304
+wrong answers: 1209
+wrong answers: 1253</span>
+$ for i in 1 2 3; do ./shortcut; done    <span class="com"># v0.8.5</span>
+<span class="out">wrong answers: 0
+wrong answers: 0
+wrong answers: 0</span></pre>
+      <p>A pure comparison, answering wrong a few hundred to a few thousand times in a
+         hundred million, with no diagnostic. <strong>All 58 of the library's own tests passed in the run that
+         found it</strong>; ThreadSanitizer naming a global the program never declared
+         was the whole of the evidence, and no number of green repetitions would ever
+         have produced it. The first fix — a thread-local per slot — cost the
+         compiler's own self-compile 60%, because a function with six short-circuits
+         paid six lookups. What shipped is one array per file, a single lookup the C
+         compiler hoists, measured inside the band from before the fix.</p>
+      <p>The other two were found the same way. The table of parked work was locked
+         by half its callers, and the core had said the carrier paths were
+         sanitizer-clean — about the paths it had put through the sanitizer, which
+         were entering, leaving and collecting, and never handing off. <strong>A
+         claim about an instrument is only as wide as what was put through
+         it.</strong> And the roster counted <em>registrations</em> rather than
+         occupancy, so a process got sixty-four carriers in its life and no more:
+         past that, handed-off work fell back to the calling execution, with right
+         answers at a fraction of the speed and nothing said. The probe written for
+         the use-after-free that the leak was hiding exited cleanly against the broken
+         release, because after sixty-three carriers there was nothing left to race
+         — a check that cannot fail, the same shape as the four empty conformance
+         cases in the guarantee band below.</p>
+      <p>And the release that added the primitives shipped binaries that could not use
+         them. The carrier switch was off in both formulae, and the call that registers
+         a carrier sat outside the guard, so it <em>succeeded</em> — handing out roster
+         slots while every carrier shared one record and one arena. Fourteen gates were
+         green; the installed binary is what found it. <strong>A release is what ships,
+         not what compiles</strong>, which is why everything in this band was run under
+         the formulae as Homebrew installs them, and none of it from a source
+         tree.</p>
+    </div>
+  </div>
+
+  <div class="band">
     <div class="wrap claim" id="machine">
       <p class="eyebrow">The machine</p>
       <h2>Three processors, and they must agree.</h2>
@@ -1214,7 +1398,7 @@ $ /usr/bin/time -l algvm oneline.a24     <span class="com"># v0.7.5</span>
       <div class="facts">
         <div class="fact"><b>82</b><span>opcodes, one reference entry each</span></div>
         <div class="fact"><b>149</b><span>tests of the machine itself</span></div>
-        <div class="fact"><b>329</b><span>cases it answers like the others</span></div>
+        <div class="fact"><b>333</b><span>cases it answers like the others</span></div>
       </div>
       <p>Each of those entries carries a <em>worked example</em> as of v0.4.1 — a whole
          program, and the window of <code>algvm --list</code> where that instruction
@@ -1228,24 +1412,24 @@ $ /usr/bin/time -l algvm oneline.a24     <span class="com"># v0.7.5</span>
       <p>This page is the evidence, and the check runs on every push. The generator
          that builds it is 2,374 lines of Algol-24 reading 34,000 lines of Markdown; run
          it under each processor in turn and the bytes that come out do not move.</p>
-<pre>$ ./build.sh                    <span class="com"># the compiled generator, 0.23s</span>
+<pre>$ ./build.sh                    <span class="com"># the compiled generator, 0.21s</span>
 $ mv site site-cc &amp;&amp; mkdir site
-$ algvm gen/Main.a24            <span class="com"># the machine, 5.09s</span>
+$ algvm gen/Main.a24            <span class="com"># the machine, 6.90s</span>
 $ diff -r site-cc site          <span class="com"># and it prints nothing</span></pre>
       <p>Starting it meant compiling first, every time, and as of v0.5.0 it does not
          have to. <code>algvm --emit</code> writes the bytecode out as a file and
          <code>algvm</code> runs that instead of a source tree:</p>
 <pre>$ algvm --emit gen/Main.a24 --out=gen.a24b
-$ algvm gen.a24b                <span class="com"># the same four pages, 4.84s</span></pre>
-      <p>Which is <strong>250ms off 5.09s</strong>, and saying so is more use than
+$ algvm gen.a24b                <span class="com"># the same four pages, 6.65s</span></pre>
+      <p>Which is <strong>250ms off 6.90s</strong>, and saying so is more use than
          quoting the headline. The release measures a game whose start-up falls from
          3.4s to 0.02, because almost all of it was compiling; this generator is the
-         opposite case. Compiling it costs 262ms of the 5.09 — 8 to scan, 226 to
-         parse, 7 to resolve, 10 to check, 11 to emit — and the five seconds left
+         opposite case. Compiling it costs 262ms of the 6.90 — 7 to scan, 230 to
+         parse, 5 to resolve, 9 to check, 11 to emit — and the six and a half seconds left
          are the machine actually running.</p>
       <p>So the saving ought to be those 262ms, and it is: <strong>the phases and
          nothing besides</strong>. Which is worth stating only because it was briefly
-         false and this page said so. One release ago the same pair read 455ms saved
+         false and this page said so. At v0.7.3 the same pair read 455ms saved
          for 256ms of compiling — nearly twice the front end — and the
          reason given here was that an image had started to save <em>collecting</em>
          what the compile allocated. That reason was right, and it has expired: two
@@ -1260,7 +1444,7 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.84s</
          release that wrote it, and any other build refuses it rather than running
          bytes it would read as different instructions.</p>
 <pre>$ algvm gen-0.6.0.a24b
-<span class="out">This image was written by algvm 0.6.0 and this is algvm 0.7.5.  Re-emit it.</span></pre>
+<span class="out">This image was written by algvm 0.6.0 and this is algvm 0.8.5.  Re-emit it.</span></pre>
       <p>There are <em>two</em> such refusals and they answer different questions. The
          release says whether the bytecode is this machine's; a separate format version
          says whether the wrapper around it can be read at all. A reader that could not
@@ -1278,13 +1462,16 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.84s</
          entry after it. So the bytes changed meaning wholesale while the only field a
          format check reads stayed exactly the same. Nothing in them says whether they
          still mean the same instructions; the only thing left to ask is which build
-         wrote them. And the three releases since have gone
-         back to <em>one</em> byte apiece — v0.7.3's image against v0.7.2's,
-         v0.7.4's against v0.7.3's and v0.7.5's against v0.7.4's each differ in the
-         patch digit alone, 49,899 bytes every time, each refused by the same check for
-         the same reason. Those three changed the machine's collector twice and where
-         its dispatch loop collects once, without moving one byte the emitter writes.
-         The count has never been the question.</p>
+         wrote them. And since then the count has gone back to <em>one</em>
+         byte and stayed there. v0.7.3, v0.7.4 and v0.7.5 were one byte apiece, and
+         v0.7.5's image against v0.8.5's — <strong>eight releases apart</strong> —
+         differs in one byte too, the minor digit, as v0.8.4's does in the patch digit.
+         Those eight gave the runtime carriers and a collector that stops all of them,
+         gave the language a built-in and a new kind of declaration, and moved
+         twenty-six of the machine's globals
+         from the process to the carrier, without moving one byte the emitter writes
+         for this generator. Each image is refused all the same, by the same check, for
+         the same reason. The count has never been the question.</p>
       <p>That refusal is what makes an image safe to hand to somebody rather than a
          trap to document. An opcode's <em>number</em> has never been part of this
          language's interface — the machine renumbers them freely, and the advice for
@@ -1298,14 +1485,14 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.84s</
          its test bodies put in, so one file cannot serve both. This generator's own
          124 tests run from one of each and report identically, and asking either
          image for the other mode is refused by name instead of answered wrongly. Its own gate compares the two paths over the
-         whole corpus: 258 programs answer identically from a file and from their
-         source, and the 71 the emitter refuses are checked to refuse the same way
+         whole corpus: 260 programs answer identically from a file and from their
+         source, and the 73 the emitter refuses are checked to refuse the same way
          either way.</p>
       <p>It also hosts the compiler: run <code>algc</code> <em>on</em> the machine and
          ask it for C, and the C is byte-identical to what a native <code>algc</code>
          emits — the whole front end and the whole back end, running as bytecode,
          agreeing to the byte.</p>
-      <p>The tree-walking interpreter is the slow one — 60.6s for the same four pages,
+      <p>The tree-walking interpreter is the slow one — 64.9s for the same four pages,
          having gained a collector of its own in v0.2.4 — and it agrees to the byte as
          well. A disagreement would be a bug in whichever processor is the odd one out,
          and that is most of what building a third one was for.</p>
@@ -1318,9 +1505,20 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 4.84s</
          freed, so every <code>Str</code> and every <code>+</code> was held for the life
          of the process.</p>
       <p>Building this site is the measurement. Peak memory fell from <strong>84 MB to
-         45 MB</strong> compiled and from <strong>321 MB to 40 MB</strong> on the machine,
+         45 MB</strong> compiled and from <strong>321 MB to 66 MB</strong> on the machine,
          for about 15% more time on the machine and none measurable anywhere else. It is
          easy to misremember any of this as a feature of the machine, and it is not.</p>
+      <p><strong>That second figure read 40 MB one release ago, and v0.7.6 is where it
+         went.</strong> The release that gave each carrier a record of its own took the
+         machine's peak on this generator from 40 MB to 65 with carriers switched
+         <em>off</em>, and the tree walker's from about 620 MB to 1,100 — measured
+         here against builds of both tags, and in no release note, because what that
+         release measured for a program without carriers was its time, which really
+         did not move. <code>--collect</code> still moves the number, so the policy
+         is connected; the floor under it is higher, and why is not yet known. It is
+         reported here as a measurement rather than given an explanation, because the
+         last explanation this page invented for a figure it could not account for was
+         wrong.</p>
       <p><strong>Three releases then moved that second figure twice, in opposite
          directions, and a switch that exists only to compare two loops is what says
          which release did which.</strong> The machine's dispatch loop is written in
@@ -1375,7 +1573,7 @@ $ /usr/bin/time -l algvm --algol-loop gen/Main.a24   <span class="com"># v0.7.5<
     </div>
   </div>
 
-  <div class="band">
+  <div class="band tint">
     <div class="wrap claim" id="library">
       <p class="eyebrow">The library</p>
       <h2>What alpha meant.</h2>
@@ -1397,10 +1595,11 @@ $ /usr/bin/time -l algvm --algol-loop gen/Main.a24   <span class="com"># v0.7.5<
         <div class="unit"><b>dos</b><span>the environment, disks, process exec</span></div>
         <div class="unit"><b>testing</b><span>assertions, for programs that test themselves</span></div>
         <div class="unit"><b>reflect</b><span>describing a value, and comparing two by content</span></div>
-        <div class="unit"><b>threads</b><span>virtual threads, and the scheduler over them</span></div>
+        <div class="unit"><b>threads</b><span>virtual threads, the scheduler, and work for other cores</span></div>
       </div>
-      <p><strong><code>threads</code> is the newest unit, and it is the second of the
-         three concurrency levels above.</strong> A <code>Thread</code> to subclass,
+      <p><strong><code>threads</code> is the newest unit, and it carries the second of
+         the three concurrency levels above and the whole surface of the
+         third.</strong> A <code>Thread</code> to subclass,
          <code>Spawn</code>, <code>Sleep</code>, <code>RunThreads</code>, a re-entrant
          <code>CriticalSection</code> and a manual-reset <code>Gate</code> — the
          scheduler here rather than in the runtime, by the rule this project works to:
@@ -1408,7 +1607,11 @@ $ /usr/bin/time -l algvm --algol-loop gen/Main.a24   <span class="com"># v0.7.5<
          stack switch and nothing else. What it had to demonstrate before it was called
          done was a thread giving way from three frames deep inside a call tree that
          knows nothing about threads, which is the case a generator cannot answer and
-         the reason the design is stackful.</p>
+         the reason the design is stackful. Its 0.5.0 added <code>Offload</code>,
+         <code>Job</code> and <code>CarriersAvailable</code> over a pool of carriers,
+         and its C grew by exactly what the language cannot say for itself: starting a
+         thread of the operating system's, a queue that hands over integers behind a
+         mutex, and cells a compare-exchange can claim.</p>
       <p>Its tests were green on two processors the day it shipped and are green on all
          three as of v0.7.4, and what that took is the part worth reading. The 33-test
          file the unit shipped with passes the previous machine <strong>ten times out
@@ -1454,16 +1657,16 @@ $ /usr/bin/time -l algvm --algol-loop gen/Main.a24   <span class="com"># v0.7.5<
 <span class="fn">Show</span> (V);</pre>
       <div class="facts">
         <div class="fact"><b>12</b><span>units, each its own file</span></div>
-        <div class="fact"><b>622</b><span>tests across them</span></div>
-        <div class="fact"><b>127</b><span>reference examples, run not quoted</span></div>
+        <div class="fact"><b>646</b><span>tests across them</span></div>
+        <div class="fact"><b>130</b><span>reference examples, run not quoted</span></div>
       </div>
       <p><strong>That middle figure is the number of test blocks the twelve units
          declare, and this page said 888 for four releases because it was summing the
          wrong thing.</strong> <code>./test.sh</code> prints a line per unit covering
          everything that unit <em>imports</em>, so <code>graph</code>'s line carries
          <code>math</code>, <code>file</code>, <code>dos</code> and
-         <code>testing</code> all over again. Adding those lines up today gives 922 and
-         counts about three hundred tests twice. The library's own notes had the
+         <code>testing</code> all over again. Adding those lines up gave 922 when this was
+         found, and counted three hundred tests twice. The library's own notes had the
          distinct figure all along; nothing here had read that far, and no check
          compares a number in prose against the thing it describes.</p>
       <p>The examples are the part worth singling out. Every one in the library's
@@ -1491,7 +1694,7 @@ $ /usr/bin/time -l algvm --algol-loop gen/Main.a24   <span class="com"># v0.7.5<
     </div>
   </div>
 
-  <div class="band tint">
+  <div class="band">
     <div class="wrap claim" id="reference">
       <p class="eyebrow">The guarantee</p>
       <h2>The specification is the authority.</h2>
@@ -1500,13 +1703,13 @@ $ /usr/bin/time -l algvm --algol-loop gen/Main.a24   <span class="com"># v0.7.5<
          implementation that is wrong. The difference is recorded as a defect and
          carries a program that reproduces it.</p>
       <div class="facts">
-        <div class="fact"><b>310</b><span>rules, each claimed by a case</span></div>
+        <div class="fact"><b>312</b><span>rules, each claimed by a case</span></div>
         <div class="fact"><b>252</b><span>unit tests in Algol-24</span></div>
-        <div class="fact"><b>329</b><span>cases in the corpus</span></div>
+        <div class="fact"><b>333</b><span>cases in the corpus</span></div>
       </div>
       <p>Every case runs interpreted and compiled, and every run must be green; every
-         one of them runs on the machine as well, which it did not until this
-         release — the two it was missing were in the directory of checked-in defect
+         one of them runs on the machine as well, which it did not until
+         v0.7.3 — the two it was missing were in the directory of checked-in defect
          reproductions, and that directory is empty now. A case the interpreter
          gets right and the compiled program gets wrong is a gap, and a gap is a failure
          rather than a note. A defect's test is stranger still: it records the wrong
@@ -1896,7 +2099,7 @@ $ algc val.a24                  <span class="com"># v0.7.2</span>
     </div>
   </div>
 
-  <div class="band">
+  <div class="band tint">
     <div class="wrap claim">
       <p class="eyebrow">The name</p>
       <h2>Why Algol, and why 24.</h2>
@@ -1917,7 +2120,7 @@ $ algc val.a24                  <span class="com"># v0.7.2</span>
     </div>
   </div>
 
-  <div class="band tint">
+  <div class="band">
     <div class="wrap claim">
       <p class="eyebrow">Provenance</p>
       <h2>It began as Lox.</h2>

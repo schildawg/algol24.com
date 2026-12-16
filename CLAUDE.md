@@ -489,6 +489,16 @@ figure** and was added for the same reason: three sources said 78, 80 and 81,
 and the entries in the document being rendered are the only count that cannot
 drift from the page a reader is looking at.
 
+⚠️ ⚠️ **THE HERO'S TWO VERSION NUMBERS ARE NOT DERIVED EITHER — `Release` AND
+`Library` AT THE TOP OF `gen/Main.a24` — AND v0.8.5 DEPLOYED WITHOUT THEM.**
+Every pin bump moves both submodules and must move both constants, plus the
+prototype's literal copies (the hero, the two `--version` lines in the install
+band, the library band's opening). The design diff cannot catch a missed one,
+because the prototype carries the same stale number; what catches it is
+`grep -o 'class="status">[^<]*<b>[^<]*' site/index.html` against the pins.
+`19e9574` went live reading *v0.7.5 · library v0.4.1* above a band about
+v0.8.5, and `58aa352` is the fix.
+
 ⚠️ **EVERYTHING ELSE ON THE PAGE IS A LITERAL, and this is the whole list.**
 Re-measure every one of them on a bump, each from the harness that owns it:
 

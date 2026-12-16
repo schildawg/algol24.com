@@ -650,15 +650,16 @@ main can take it: true</span></pre>
 <span class="out">36.0 MB maximum resident</span>
 $ /usr/bin/time -l algvm oneline.a24     <span class="com"># v0.7.5</span>
 <span class="out"> 3.6 MB maximum resident</span>
-$ /usr/bin/time -l algvm oneline.a24     <span class="com"># v0.8.5</span>
-<span class="out"> 4.1 MB maximum resident</span></pre>
+$ /usr/bin/time -l algvm oneline.a24     <span class="com"># v0.8.6</span>
+<span class="out"> 4.3 MB maximum resident</span></pre>
       <p>Ten thousand suspended coroutines hold <strong>341 MB</strong> here, where
          v0.6.0 had nothing to suspend. And the loop that walks them got quicker on the
          way past: <code>for … in</code> asks a sequence for its count directly where
          it used to look up a member named <code>Length</code> once an iteration.
-         Four million passes over a List read <strong>4.51s at v0.6.0 against 3.80s at
-         v0.7.5</strong>, interleaved — about 1.19&times;, which was not the point of
-         the change. <strong>On v0.8.5 the same program reads 5.12s</strong>, slower
+         Four million passes over a List read <strong>4.84s at v0.6.0 against 3.81s at
+         v0.7.5</strong>, interleaved — about 1.27&times;, which was not the point of
+         the change, and read 1.19&times; one sitting earlier. <strong>On v0.8.6 the
+         same program reads 5.16s</strong>, slower
          than either, because the machine underneath every loop paid for carriers in
          between — the subject of the next band. A speed-up quoted without the
          release it was measured on is a figure waiting to be contradicted.</p>
@@ -690,7 +691,8 @@ $ /usr/bin/time -l algvm oneline.a24     <span class="com"># v0.8.5</span>
       <div class="rule"></div>
       <p>Level 3 is built. A <strong>carrier</strong> is a thread of the operating
          system's running guest Algol-24, and it took six compiler releases, v0.7.6
-         to v0.8.5, and one library release, v0.5.0, to arrive. The division of the
+         to v0.8.5, and one library release, v0.5.0, to arrive — and a seventh, with
+         the library's 0.5.2, to survive its first real workload. The division of the
          work is the same rule that put the scheduler in the library: <strong>the
          library makes a carrier and the core accepts one.</strong> Creating a thread
          is something a few lines of C beside a unit can do, so the core does not;
@@ -711,11 +713,12 @@ $ /usr/bin/time -l algvm oneline.a24     <span class="com"># v0.8.5</span>
 <pre>carrier <span class="kw">var</span> Depth := <span class="num">0</span>;      <span class="com">// one copy per carrier</span>
 <span class="kw">var</span> carrier := <span class="num">8</span>;            <span class="com">// and still an ordinary name</span></pre>
       <p>Its users are execution engines rather than programs. The machine keeps
-         <strong>twenty-six</strong> of its own globals that way — its value stack,
-         frames and handler records, and a second set nobody had counted until a
-         carrier ran: its registers, invisible while only one execution ever ran at a
-         time, until a List on the main carrier came back reading
-         <code>&lt;fn MainHolds&gt;</code>. That is the cost a program on the machine
+         <strong>thirty-five</strong> of its own globals that way — its value stack,
+         frames and handler records; a second set nobody had counted until a carrier
+         ran, its registers, invisible while only one execution ever ran at a time,
+         until a List on the main carrier came back reading
+         <code>&lt;fn MainHolds&gt;</code>; and nine more found by the first program
+         to put real work on carriers, below. That is the cost a program on the machine
          pays whether it uses a carrier or not, and it is measured below rather than
          taken from the release. <strong>An initializer runs on one carrier</strong>,
          so every other carrier's copy starts nil — and a loop guarded by
@@ -780,40 +783,74 @@ the sum:     1999999000000</span></pre>
          one environment per interpreter, and making that per carrier as well is
          about eighty-five sites in the processor everything else is measured
          against.</p>
-      <p>On the machine the four slices take <strong>1.26s against 2.71s</strong> run
-         one after another, measured here — 2.15&times; on four carriers, not four,
-         because a collection still stops every carrier and marks on one of them. And
-         having carriers at all is paid for by every program the machine runs, carrier
-         or not. This site's generator, interleaved five ways, three runs each:</p>
-<pre>$ algvm gen/Main.a24    <span class="com"># five builds of the machine, one sitting</span>
-<span class="out">v0.7.5    5.1s
-v0.7.6    5.0s     the primitives, with the switch off
-v0.7.7    6.0s     the switch on in the binaries that ship
-v0.8.0    6.8s     twenty-six globals per carrier
-v0.8.5    7.1s</span></pre>
-      <p>That is <strong>39% on a program that never starts a carrier</strong>. The
-         release measured its own share of it, the twenty-six, at about 7% on a
-         recursive <code>Fib</code>; the same step reads 14% here, and the largest
-         step is the one no release priced at all — turning carriers on in the
-         shipped build, after v0.7.6 had measured them costing nothing with the switch
-         off. Both are measurements of a real program, and neither is the other's
-         number, which is why this page has quoted only its own figures for the
-         machine's speed since v0.2.3.</p>
+      <p>On the machine the four slices take <strong>0.84s against 2.83s</strong> run
+         one after another, measured here — 3.4&times; on four carriers. The same pair
+         read 2.1&times; on v0.8.5, interleaved with these, 1.31s against 2.78. The
+         release priced a lock on String literals and this loop has none, so some
+         other part of v0.8.6's move from per-process to per-carrier is paying here,
+         and which part has not been isolated. And having carriers at all is paid for
+         by every program the machine runs, carrier or not. This site's generator,
+         seven builds of the machine interleaved, three runs each:</p>
+<pre>$ algvm gen/Main.a24    <span class="com"># seven builds of the machine, one sitting</span>
+<span class="out">v0.7.5    5.2s
+v0.7.6    5.1s     the primitives, with the switch off
+v0.7.7    6.1s     the switch on in the binaries that ship
+v0.8.0    6.9s     twenty-six globals per carrier
+v0.8.5    7.2s
+v0.8.6    7.0s     thirty-five
+v0.8.6    5.0s     built with carriers compiled out</span></pre>
+      <p>That is <strong>39% on a program that never starts a carrier</strong>, and
+         the last line measures it directly. Until v0.8.6 a machine built without
+         carriers failed this generator outright, because a <code>carrier var</code>
+         was no collector root in that build and what it held was freed — found here at
+         v0.8.5 while trying to price carriers this way, and fixed in v0.8.6. The
+         release measured the twenty-six at about 7% on a recursive
+         <code>Fib</code>; the same step reads 14% here. The largest step is the one
+         no release priced at all — turning carriers on in the shipped build, after
+         v0.7.6 had measured them costing nothing with the switch off. Both are
+         measurements of a real program, and neither is the other's number, which is
+         why this page has quoted only its own figures for the machine's speed since
+         v0.2.3.</p>
       <p>What it does not do yet, said here rather than left to be found.
          <strong>Virtual threads do not move onto carriers</strong>: <code>Spawn</code>
          and <code>Thread</code> still run on one, and the wiring that would let them —
-         migration, refusable per thread — is what level 3 still owes. <strong>Only
-         integers cross between carriers</strong>: twelve jobs adding into one module
-         variable across four carriers landed as eleven, because a read, an add and a
-         write are three steps and nothing makes them one, so a job writes only what it
-         owns and the total is taken afterwards, as above. <code>graph</code>,
+         migration, refusable per thread — is what level 3 still owes. <strong>A
+         variable two carriers touch needs a <code>CriticalSection</code> on both
+         sides</strong>: twelve jobs adding into one module variable across four
+         carriers landed as eleven, because a read, an add and a write are three steps
+         and nothing makes them one — which is why each slice above writes only what
+         it owns and the total is taken afterwards. <code>graph</code>,
          <code>crt</code>, <code>sound</code> and <code>random</code> keep state that
          cannot leave one carrier and must not be offloaded, and nothing can check
-         that. And an offloaded body may <code>Sleep</code>, take a
-         <code>CriticalSection</code> or wait on a <code>Gate</code> — those nap
-         rather than give way — but not <code>Spawn</code>, <code>Synchronize</code>
-         or <code>Queue</code>, which reach the scheduler's own collections and
-         <em>appear to work</em>.</p>
+         that; nor may a body call <code>Spawn</code>, <code>Synchronize</code> or
+         <code>Queue</code>, which reach the scheduler's own collections and
+         <em>appear to work</em>. And a body that runs out of stack ends with that as
+         its <code>Failure</code>, but no <code>finally</code> runs on the way out, so
+         a section it held stays held — and compiled, it ends the program.</p>
+      <p><strong>The section is the newest of those claims, and the library made it
+         falsely once.</strong> Its 0.5.0 said an offloaded body could take a
+         <code>CriticalSection</code>, and had measured one — created inside the body,
+         where nothing else could want it. The first program to share one across
+         carriers got no exclusion at all: a body asking who was running was told
+         whoever the main carrier happened to be resuming, and took itself for the
+         holder. Four jobs adding twenty thousand each, every addition inside one
+         shared section, on the same v0.8.6 machine with only the library
+         changed:</p>
+<pre>$ for i in 1 2 3; do algvm section.a24; done    <span class="com"># library 0.5.0</span>
+<span class="out">the total:   20027 of 80000
+the total:   20001 of 80000
+the total:   20002 of 80000</span>
+$ for i in 1 2 3; do algvm section.a24; done    <span class="com"># library 0.5.2</span>
+<span class="out">the total:   80000 of 80000
+the total:   80000 of 80000
+the total:   80000 of 80000</span></pre>
+      <p><strong>A lock tested without contention has not been tested</strong>, in
+         the library's own words. Fixing it turned up a second fault the fix had made:
+         one latch now stood in front of every section, and a body that ran out of
+         stack while holding it never gave it back, stopping every section in the
+         program for good. It shipped in 0.5.1 and was gone in 0.5.2, found by asking
+         what the overflow fix would do to a lock — <em>what if its holder never comes
+         back?</em> — rather than by any test, every one of which had passed.</p>
       <p><strong>Three defects stood between a pool and a right answer, and the
          worst gave no sign at all.</strong> <code>and</code> and <code>or</code>
          yield an operand, and the C back end held the left one in a numbered slot so
@@ -856,9 +893,33 @@ wrong answers: 0</span></pre>
          a carrier sat outside the guard, so it <em>succeeded</em> — handing out roster
          slots while every carrier shared one record and one arena. Fourteen gates were
          green; the installed binary is what found it. <strong>A release is what ships,
-         not what compiles</strong>, which is why everything in this band was run under
-         the formulae as Homebrew installs them, and none of it from a source
-         tree.</p>
+         not what compiles</strong>, which is why every current figure in this band was
+         run under the formulae as Homebrew installs them. The befores are earlier
+         tags built from source, Homebrew installing only the newest.</p>
+      <p><strong>And then a real program used it.</strong> <code>prism</code>, a voxel
+         engine written in Algol-24, moved its world build onto carriers under the
+         machine and reported five faults with a patch. All five reproduced on v0.8.5,
+         and checking them found five more, which is what v0.8.6 is. Nine of the
+         machine's globals had been left one per process. One was the flag saying an
+         operand is wide, so a body holding more than 256 constants could have its
+         operands misread by another carrier — the program's own script included.
+         Another was the value of a raise in flight, so a raise on one carrier could
+         arrive holding another's value. A job that ran out of stack set a flag nothing
+         cleared, and every later job lost its <code>except</code> arms for the rest
+         of the run. <strong>Every carrier test anywhere was smaller than 256
+         constants</strong>, and so green; the size of a real program was the
+         instrument. The fault that was one per carrier where it should have been one
+         per process went the other way: <code>Close</code> could skip a coroutine's
+         <code>finally</code> blocks and report success.</p>
+      <p>The same release took out a lock. Every String literal the machine evaluated
+         took one lock for the whole process, so string work got <em>slower</em> as
+         carriers were added. <code>prism</code>'s benchmark read 10.4, 6.6, 7.7 and
+         9.1 seconds on one, two, four and eight carriers, and reads 10.2, 6.3, 4.2 and
+         3.5 on v0.8.6. Those figures are <code>prism</code>'s. This page's own is four
+         jobs each taking the length of a literal a million times:</p>
+<pre>$ algvm words.a24            <span class="com"># four carriers, against serial</span>
+<span class="out">v0.8.5    3.5s on carriers, 4.6s serial
+v0.8.6    1.3s on carriers, 4.6s serial</span></pre>
     </div>
   </div>
 
@@ -876,7 +937,7 @@ wrong answers: 0</span></pre>
       <div class="facts">
         <div class="fact"><b>{{OPCODES}}</b><span>opcodes, one reference entry each</span></div>
         <div class="fact"><b>149</b><span>tests of the machine itself</span></div>
-        <div class="fact"><b>333</b><span>cases it answers like the others</span></div>
+        <div class="fact"><b>335</b><span>cases it answers like the others</span></div>
       </div>
       <p>Each of those entries carries a <em>worked example</em> as of v0.4.1 — a whole
          program, and the window of <code>algvm --list</code> where that instruction
@@ -890,22 +951,22 @@ wrong answers: 0</span></pre>
       <p>This page is the evidence, and the check runs on every push. The generator
          that builds it is 2,374 lines of Algol-24 reading 34,000 lines of Markdown; run
          it under each processor in turn and the bytes that come out do not move.</p>
-<pre>$ ./build.sh                    <span class="com"># the compiled generator, 0.21s</span>
+<pre>$ ./build.sh                    <span class="com"># the compiled generator, 0.22s</span>
 $ mv site site-cc &amp;&amp; mkdir site
-$ algvm gen/Main.a24            <span class="com"># the machine, 6.90s</span>
+$ algvm gen/Main.a24            <span class="com"># the machine, 6.97s</span>
 $ diff -r site-cc site          <span class="com"># and it prints nothing</span></pre>
       <p>Starting it meant compiling first, every time, and as of v0.5.0 it does not
          have to. <code>algvm --emit</code> writes the bytecode out as a file and
          <code>algvm</code> runs that instead of a source tree:</p>
 <pre>$ algvm --emit gen/Main.a24 --out=gen.a24b
-$ algvm gen.a24b                <span class="com"># the same four pages, 6.65s</span></pre>
-      <p>Which is <strong>250ms off 6.90s</strong>, and saying so is more use than
+$ algvm gen.a24b                <span class="com"># the same four pages, 6.73s</span></pre>
+      <p>Which is <strong>240ms off 6.97s</strong>, and saying so is more use than
          quoting the headline. The release measures a game whose start-up falls from
          3.4s to 0.02, because almost all of it was compiling; this generator is the
-         opposite case. Compiling it costs 262ms of the 6.90 — 7 to scan, 230 to
-         parse, 5 to resolve, 9 to check, 11 to emit — and the six and a half seconds left
+         opposite case. Compiling it costs 268ms of the 6.97 — 8 to scan, 233 to
+         parse, 6 to resolve, 10 to check, 11 to emit — and the six and a half seconds left
          are the machine actually running.</p>
-      <p>So the saving ought to be those 262ms, and it is: <strong>the phases and
+      <p>So the saving ought to be those 268ms, and it is: <strong>the phases and
          nothing besides</strong>. Which is worth stating only because it was briefly
          false and this page said so. At v0.7.3 the same pair read 455ms saved
          for 256ms of compiling — nearly twice the front end — and the
@@ -922,7 +983,7 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 6.65s</
          release that wrote it, and any other build refuses it rather than running
          bytes it would read as different instructions.</p>
 <pre>$ algvm gen-0.6.0.a24b
-<span class="out">This image was written by algvm 0.6.0 and this is algvm 0.8.5.  Re-emit it.</span></pre>
+<span class="out">This image was written by algvm 0.6.0 and this is algvm 0.8.6.  Re-emit it.</span></pre>
       <p>There are <em>two</em> such refusals and they answer different questions. The
          release says whether the bytecode is this machine's; a separate format version
          says whether the wrapper around it can be read at all. A reader that could not
@@ -942,11 +1003,11 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 6.65s</
          still mean the same instructions; the only thing left to ask is which build
          wrote them. And since then the count has gone back to <em>one</em>
          byte and stayed there. v0.7.3, v0.7.4 and v0.7.5 were one byte apiece, and
-         v0.7.5's image against v0.8.5's — <strong>eight releases apart</strong> —
-         differs in one byte too, the minor digit, as v0.8.4's does in the patch digit.
-         Those eight gave the runtime carriers and a collector that stops all of them,
-         gave the language a built-in and a new kind of declaration, and moved
-         twenty-six of the machine's globals
+         v0.7.5's image against v0.8.6's — <strong>nine releases apart</strong> —
+         differs in two, the minor and patch digits, as v0.8.5's does in the patch
+         digit alone. Those nine gave the runtime carriers and a collector that stops
+         all of them, gave the language a built-in and a new kind of declaration, and
+         moved thirty-five of the machine's globals
          from the process to the carrier, without moving one byte the emitter writes
          for this generator. Each image is refused all the same, by the same check, for
          the same reason. The count has never been the question.</p>
@@ -970,7 +1031,7 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 6.65s</
          ask it for C, and the C is byte-identical to what a native <code>algc</code>
          emits — the whole front end and the whole back end, running as bytecode,
          agreeing to the byte.</p>
-      <p>The tree-walking interpreter is the slow one — 64.9s for the same four pages,
+      <p>The tree-walking interpreter is the slow one — 66.6s for the same four pages,
          having gained a collector of its own in v0.2.4 — and it agrees to the byte as
          well. A disagreement would be a bug in whichever processor is the odd one out,
          and that is most of what building a third one was for.</p>
@@ -996,7 +1057,9 @@ $ algvm gen.a24b                <span class="com"># the same four pages, 6.65s</
          is connected; the floor under it is higher, and why is not yet known. It is
          reported here as a measurement rather than given an explanation, because the
          last explanation this page invented for a figure it could not account for was
-         wrong.</p>
+         wrong. What v0.8.6 rules out is carriers themselves: the machine built with
+         them compiled out peaks at 66 MB on this generator too, at 5.0s, so carriers
+         cost it 39% of its time and none of its memory.</p>
       <p><strong>Three releases then moved that second figure twice, in opposite
          directions, and a switch that exists only to compare two loops is what says
          which release did which.</strong> The machine's dispatch loop is written in
@@ -1089,7 +1152,9 @@ $ /usr/bin/time -l algvm --algol-loop gen/Main.a24   <span class="com"># v0.7.5<
          <code>Job</code> and <code>CarriersAvailable</code> over a pool of carriers,
          and its C grew by exactly what the language cannot say for itself: starting a
          thread of the operating system's, a queue that hands over integers behind a
-         mutex, and cells a compare-exchange can claim.</p>
+         mutex, and cells a compare-exchange can claim. Its 0.5.2 made a
+         <code>CriticalSection</code> and a <code>Gate</code> hold across carriers,
+         which the carriers band shows was not true before it.</p>
       <p>Its tests were green on two processors the day it shipped and are green on all
          three as of v0.7.4, and what that took is the part worth reading. The 33-test
          file the unit shipped with passes the previous machine <strong>ten times out
@@ -1135,7 +1200,7 @@ $ /usr/bin/time -l algvm --algol-loop gen/Main.a24   <span class="com"># v0.7.5<
 <span class="fn">Show</span> (V);</pre>
       <div class="facts">
         <div class="fact"><b>12</b><span>units, each its own file</span></div>
-        <div class="fact"><b>646</b><span>tests across them</span></div>
+        <div class="fact"><b>652</b><span>tests across them</span></div>
         <div class="fact"><b>130</b><span>reference examples, run not quoted</span></div>
       </div>
       <p><strong>That middle figure is the number of test blocks the twelve units
@@ -1183,7 +1248,7 @@ $ /usr/bin/time -l algvm --algol-loop gen/Main.a24   <span class="com"># v0.7.5<
       <div class="facts">
         <div class="fact"><b>{{RULES}}</b><span>rules, each claimed by a case</span></div>
         <div class="fact"><b>252</b><span>unit tests in Algol-24</span></div>
-        <div class="fact"><b>333</b><span>cases in the corpus</span></div>
+        <div class="fact"><b>335</b><span>cases in the corpus</span></div>
       </div>
       <p>Every case runs interpreted and compiled, and every run must be green; every
          one of them runs on the machine as well, which it did not until

@@ -868,6 +868,14 @@ so it is OLD and only its reach is new. Held in a top-level `var` it does not
 fault. Found 2026-12-17 re-measuring for this site; **not yet reported
 upstream** as of that date — check `spec/DEFECTS.md` before saying otherwise.
 The page says so in the coroutine band and no longer quotes 341 MB as current.
+⚠️ **`threads` swept at v0.8.12 (library 0.5.3, installed `algvm`):** `--collect`
+0, 1000 and 40000 green; **50 fails 1 of 64, three runs of three** — *A Full
+Queue Is Refused Rather Than Waited On*, `Refused > 0` false. That test assumes
+filling 300 slots is far faster than one carrier draining 50 ms naps, and
+collecting every 50 instructions slows the fill, so it is PROBABLY the test's
+timing premise and not a fault — unproven. **1 fails 3 of 64**, not yet named
+(the run takes over ten minutes). Do not write "green on the machine" for
+`threads` without this caveat.
 
 
 ⚠️ ⚠️ **CARRIERS COST THIS GENERATOR 39% ON THE MACHINE AND DOUBLED TWO PEAKS,

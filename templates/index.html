@@ -692,7 +692,8 @@ $ /usr/bin/time -l algvm oneline.a24     <span class="com"># v0.8.6</span>
       <p>Level 3 is built. A <strong>carrier</strong> is a thread of the operating
          system's running guest Algol-24, and it took six compiler releases, v0.7.6
          to v0.8.5, and one library release, v0.5.0, to arrive — and a seventh, with
-         the library's 0.5.2, to survive its first real workload. The division of the
+         the library's 0.5.2, to survive its first real workload, and six more, to v0.8.12,
+         to carry a game. The division of the
          work is the same rule that put the scheduler in the library: <strong>the
          library makes a carrier and the core accepts one.</strong> Creating a thread
          is something a few lines of C beside a unit can do, so the core does not;
@@ -920,6 +921,45 @@ wrong answers: 0</span></pre>
 <pre>$ algvm words.a24            <span class="com"># four carriers, against serial</span>
 <span class="out">v0.8.5    3.5s on carriers, 4.6s serial
 v0.8.6    1.3s on carriers, 4.6s serial</span></pre>
+      <p><strong>Then the game moved onto every core, and six more releases came out
+         of it.</strong> <code>prism</code> put its loading and much of its frame on
+         carriers, and measuring how long a collection stops a program turned up the
+         rest. v0.8.7: the collector went on reading a carrier's variables after its
+         thread had gone. v0.8.8: a stop grew from 5 ms to 49 with the same 105,000
+         objects alive, because a segment the collector emptied was never filled again;
+         every carrier on the machine shared one copy of a <code>carrier var</code>;
+         and a carrier ending during a collection could leave it waiting for ever,
+         about one run in seventeen. v0.8.9: <code>algvm</code> lets go of a program's
+         syntax tree once it has compiled it, which was 173,000 of the game's 313,000
+         live objects. v0.8.10: collections are shared between up to four threads, and
+         a carrier that ends gives its memory back. v0.8.11: a call makes no List, where
+         it made up to five, and a collection happens when the heap has grown rather
+         than on a count. v0.8.12 warns where a file's variable hides a field.</p>
+      <p><strong>One of them is the third appearance of a fault this page has already
+         shown twice.</strong> In v0.8.10 each carrier remembered the lengths of the
+         texts it had measured <em>by address</em>, and when another carrier freed a
+         text and used the memory again, the first went on answering the old length —
+         with nothing said, and only in text beyond ASCII. That is <code>D-3</code>,
+         reported from this site at v0.2.6, and <code>DEF-42</code>'s pointer at v0.7.4:
+         <strong>a cache keyed on an address must be dropped when the block is
+         released.</strong> Carriers gave the rule a new way to be broken.</p>
+      <p>What it bought the game, as <code>prism</code> measured it on an Apple M2 Pro,
+         entering the same planet before the work and after it on v0.8.12, medians of
+         three runs:</p>
+<pre><span class="out">                                       before    after
+the command to standing on the planet  21.6 s    4.9 s
+entering the world to ground underfoot  5.4 s    0.55 s
+frames a second, first 6 s in the world     7       64
+frames a second once settled               49       61    twice the ground drawn
+stopped for collections, first 900 frames  1,700 ms   80 ms</span></pre>
+      <p>Those figures are <code>prism</code>'s, on its own optimized build of the
+         machine, and it says what they are made of: about twelve of the 16.7 seconds
+         saved at start are starting from a bytecode image with its assets ready, and
+         involve no threads at all. The ground built on other cores is most of the
+         second and third rows; the last is the machine — calls that make no List and
+         collections shared between threads. The loading screen is gone: a flight to
+         the moon or to another star is the loading time, and the player can look about
+         the whole way.</p>
     </div>
   </div>
 

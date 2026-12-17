@@ -86,7 +86,7 @@ text for the Reference and Opcodes pages. One pinned commit, so the
 documentation on the site cannot drift from the compiler that generated it.
 
 ⚠️ **There are TWO submodules now, pinned to two different releases.**
-`vendor/algol24-library` is at **v0.5.2** where the compiler is at **v0.8.6**,
+`vendor/algol24-library` is at **v0.5.3** where the compiler is at **v0.8.12**,
 and that is not drift: the library is a *user* of the language rather than part
 of it, with its own repository and its own releases. Its `REFERENCE.md` is the
 source of the Library page, on the same terms — the page describes a library
@@ -149,7 +149,7 @@ release actually means for this site. `finished/PLAN-0.2.4.md` there carries
 the root cause of every defect that release closed.
 
 ⚠️ **Pin to a release tag, because a pin can vanish.** The submodules track
-`v0.8.6` and the library's `v0.5.2`. An earlier pin, `01b2778`, was rewritten
+`v0.8.12` and the library's `v0.5.3`. An earlier pin, `01b2778`, was rewritten
 out of the compiler repository's history, and from then on `actions/checkout` failed with
 `upload-pack: not our ref` before a single build step ran — a green local tree
 and a red CI, for a reason that has nothing to do with the site. A tag does not
@@ -374,7 +374,12 @@ Three more things that are only visible by reading several files at once:
     `strings` gained casts (L-7), so the size is a property of the source as
     much as of the release. Compare images emitted from one tree, never a size
     against a size recorded at another bump.
-    ⚠️ **AND v0.8.6 HOLDS ALL THREE**: v0.8.5's image differs in one byte
+    ⚠️ ⚠️ **AND v0.8.12 IS 40,690 BYTES FROM v0.8.6 AND THE BODIES ARE
+    IDENTICAL**: the release string `0.8.12` is one byte longer than `0.8.6`,
+    so everything after offset 17 shifts by one. `cmp <(tail -c +19 old)
+    <(tail -c +20 new)` is silent. The page says so. Raw `cmp -l` against
+    v0.6.0 also counts the shift now (41,746); aligned it is 42,390.
+    ⚠️ **AND v0.8.6 HELD ALL THREE**: v0.8.5's image differs in one byte
     (`17 65 66`), v0.7.5's in two (`15 67 70`, `17 65 66` — minor and patch),
     v0.6.0's in **42,395**, and the image is still 49,903 bytes.
   - ⚠️ **`--test` IS A SECOND IMAGE.** `--test` changes what gets compiled, so
@@ -505,19 +510,19 @@ v0.8.5, and `58aa352` is the fix.
 ⚠️ **EVERYTHING ELSE ON THE PAGE IS A LITERAL, and this is the whole list.**
 Re-measure every one of them on a bump, each from the harness that owns it:
 
-| figure | at v0.8.6 | from |
+| figure | at v0.8.12 | from |
 | --- | --- | --- |
 | unit tests | 252 | `./test.sh` in the compiler repo |
-| cases in the corpus | 335 | `./conform.sh` — *the language: N passed* |
+| cases in the corpus | 336 | `./conform.sh` — *the language: N passed* |
 | machine's own tests | 149 | `./test.sh vm/Vm.a24` (140) **plus `Image.a24`'s own 9** |
-| cases on the machine | 335 (330 + 5) | `./vm/conform.sh` — identical **plus** FFI-interpreter |
-| image gate | 262 and 73 | `./vm/image.sh` — identical to the compile, refused before emitting |
-| defects swept | 27 | `./defects.sh` — *N reproducing, N fixed, of N checked* |
+| cases on the machine | 336 (331 + 5) | `./vm/conform.sh` — identical **plus** FFI-interpreter |
+| image gate | 263 and 73 | `./vm/image.sh` — identical to the compile, refused before emitting |
+| defects swept | 28 | `./defects.sh` — *N reproducing, N fixed, of N checked* |
 | library units | 12 | the Status table in the library's `CLAUDE.md` |
 | library tests | 652 | the Status table's Tests column, summed — **not** `./test.sh`'s lines |
 | reference examples | 130 | the same run's `reference:` line |
 | generator lines | 2,374 | `wc -l gen/*.a24` |
-| Markdown lines read | 34,000 | the three source documents, `wc -l` (34,796) |
+| Markdown lines read | 35,000 | the three source documents, `wc -l` (34,987) |
 | the three timings and two RSS figures | see the table below | one sitting, never mixed |
 
 ⚠️ **THE MACHINE'S TEST COUNT IS NOW A SUM TOO, and the old root cannot see the
@@ -575,6 +580,9 @@ releases of not, which is the first entry from it and the reason the guarantee
 band's *grown by six* became *seven*. Re-read the sweep's own listing on a
 bump rather than only its summary line: the figure moving tells you a report
 was added, not which.
+
+⚠️ **AT v0.8.12 IT READS 28** — `VM-1`, `prism`'s call-makes-a-List report
+(v0.8.11), so the guarantee band's *grown by eleven* became *twelve*.
 
 ⚠️ **AT v0.7.2 IT READS 27 AND PRINTS A LINE IT HAS NEVER PRINTED: *Green:
 every reported defect is fixed.*** The four that arrived since came from the
@@ -818,21 +826,49 @@ it would be a fifth way of running the same 124 tests for about a second —
 worth considering, not yet decided.
 
 **There are three processors now, and the generator agrees with itself under
-all of them.** Measured on this machine at v0.8.6, building all four pages —
+all of them.** Measured on this machine at v0.8.12, building all four pages —
 time, and peak resident memory against the same run under v0.2.5, before text
 became collectable:
 
 | | time | peak RSS | RSS at v0.2.5 |
 | --- | --- | --- | --- |
-| compiled to C | **0.22s** | **45 MB** (44.6–47.3) | 84 MB |
-| bytecode, `algvm gen/Main.a24` | **6.97s** | **66 MB** (66.1–67.2) | 321 MB |
-| bytecode, from an image | **6.73s** | 60 MB | |
-| bytecode, `--algol-loop` | **10.28s** | 67 MB | |
-| tree-walking, `algc gen/Main.a24` | **66.6s** | **1,103 MB** (1102.7–1103.7) | 1302 MB |
+| compiled to C | **0.22s** | **29 MB** (28.1–29.6) | 84 MB |
+| bytecode, `algvm gen/Main.a24` | **6.90s** | **41 MB** (40.1–41.9) | 321 MB |
+| bytecode, from an image | **6.65s** | 34 MB | |
+| bytecode, `--algol-loop` | **9.63s** | 41 MB | |
+| tree-walking, `algc gen/Main.a24` | **62.8s** | **34 MB** (32.5–34.6) | 1302 MB |
 
-⚠️ The compiled peak's band (44.6–47.3, mean 46.5) still contains 45, so 45
-stays — one sitting is not a finding. Front end at v0.8.6: scan 8, parse 233,
-resolve 6, check 10, emit 11 = 268ms, against 240ms saved by an image.
+⚠️ ⚠️ **v0.8.11 TOOK EVERY PEAK DOWN AT ONCE, AND THE TWO-SITTING RULE WAS
+WAIVED FOR IT ON PURPOSE.** It collects when the heap has grown by as much as
+was live after the last collection (4 MB minimum) instead of on a count, on all
+three processors. 45 → 29 compiled, 66 → 41 machine, 60 → 34 image, and the
+tree walker **1,103 → 34 MB**. Moved on one sitting because the evidence is an
+interleaved A/B rather than a cross-sitting comparison: v0.8.6 and v0.8.12
+built side by side read 67 against 40, and their carriers-off builds 66 against
+41, three runs each. ⚠️ **So the v0.7.6 floor is GONE, still unexplained** —
+the releases between were not bisected. Front end at v0.8.12: scan 8, parse
+229, resolve 6, check 10, emit 10 = 263ms, against 250ms saved by an image.
+`--collect 100` reads 118.6s / 24.2 MB; `--collect 0` 116 MB. `--algol-loop`
+**1.40×** (9.63 against 6.90).
+
+⚠️ ⚠️ **AND THE NEW POLICY BROUGHT AN OLD MACHINE FAULT INTO THE DEFAULT
+SCHEDULE.** The coroutine band's ten-thousand-coroutine program
+(`Held.Add` of a coroutine made and resumed inside a loop body) answers
+`Uncaught: The program faulted.` on the installed v0.8.12 `algvm` from about
+70 coroutines. Reduced: a coroutine made and resumed inside a `begin … end`
+block, still suspended, then any collection — `algvm --collect 1` faults on
+
+    procedure Body (); begin Yield (1); end
+    begin var C := Coroutine (Body); C.Resume (); end
+    WriteLn ('ok');
+
+Both dispatch loops; the interpreter and compiled code (with
+`ALG_COLLECT_EVERY=1`) run it; v0.7.5 and v0.8.6 fault at `--collect 1` too,
+so it is OLD and only its reach is new. Held in a top-level `var` it does not
+fault. Found 2026-12-17 re-measuring for this site; **not yet reported
+upstream** as of that date — check `spec/DEFECTS.md` before saying otherwise.
+The page says so in the coroutine band and no longer quotes 341 MB as current.
+
 
 ⚠️ ⚠️ **CARRIERS COST THIS GENERATOR 39% ON THE MACHINE AND DOUBLED TWO PEAKS,
 AND NO RELEASE NOTE SAYS SO.** Measured at v0.8.6 against worktree builds of
@@ -848,6 +884,14 @@ sitting read the first five rows within 0.1s of these):
 | v0.8.5 | 7.2s | 67 MB |
 | v0.8.6 — 35 `carrier var`s | 7.0s | 67 MB |
 | v0.8.6 built with `CARRIER_CFLAGS=" "` | **5.0s** | **66 MB** |
+
+At v0.8.12, a second sitting, interleaved, three runs each: v0.7.5 5.05s /
+40 MB; v0.8.6 6.83 / 67, off 4.87 / 66; **v0.8.12 6.81 / 40, off 4.84 / 40**
+— 41% for carriers, and the memory step gone (see the speed table). Slices
+3.4× (0.83 / 2.80) and literals 1.3 / 4.6s, both unchanged from v0.8.6 with
+library 0.5.3 under both machines. The befores run from
+`vendor/algol24-library` as the working directory, with `words.a24`'s quoted
+`uses` pointed there.
 
 ⚠️ **THE LAST ROW IS NEW AT v0.8.6 AND IS THE DIRECT PRICE: carriers cost this
 generator 39% of its time (7.03 against 5.04) and NONE of its memory.** So the
@@ -1787,7 +1831,8 @@ Beyond the language reference, what bites when writing the generator:
     top-level variable. ⚠️ **`carrier` is NOT a keyword** — context-sensitive,
     like `extension`, so `LEX-010` is still 45 and the page leaves it uncolored.
     ⚠️ **An initializer runs on one carrier**: every other carrier's copy is nil.
-  - ⚠️ **THE MACHINE KEEPS THIRTY-FIVE `carrier var`s AT v0.8.6** —
+  - ⚠️ **THE MACHINE KEEPS THIRTY-SEVEN `carrier var`s AT v0.8.12** (`ForeignGiven`
+    and `CarrierCells` added since v0.8.6; thirty-five at v0.8.6) —
     `grep -c '^carrier var' vm/Vm.a24`; 26 at v0.8.5. The nine added are
     `Wide` (the long-operand prefix, so a body past 256 constants misread
     operands across carriers), `PENDING_VALUE`/`PENDING_SET` (a raise in
